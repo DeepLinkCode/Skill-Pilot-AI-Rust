@@ -6,6 +6,7 @@ pub mod apperr;
 pub mod db;
 pub mod gaps;
 pub mod goals;
+pub mod llm;
 pub mod profile;
 pub mod roadmap;
 pub mod skills;

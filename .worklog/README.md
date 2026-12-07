@@ -53,6 +53,11 @@ The first command should list the commits for that decision. The second should s
 - **When / area / context:** day 1 · domain logic, data. Gaps, ordering, replanning and the state machine carry the five capabilities; their behaviour had to match the Go build exactly.
 - **Options / choice / why / agent:** (a) redesign the model idiomatically from scratch; (b) port handlers first and fill in logic later; (c) **chosen**: copy the 12 SQL migrations and seed files unchanged, then port `skills`, `gaps` and `roadmap::{content,plan}` as I/O-free modules with the Go test cases, before any HTTP code. Same data, so both builds can be compared side by side; trade-off: some Go-isms in the schema remain. The agent translated the algorithms (Kahn topological sort with deterministic tie-breaks, colouring DFS for cycles, carry-over rules) and their tests.
 
+### D3. LLM layer: one async `Provider` trait, task-local trace and progress, raw JSON tool arguments
+
+- **When / area / context:** day 1 · agent, LLM. The Go build passed traces and progress callbacks through `context.Context` and kept tool arguments as raw JSON so Gemini thought signatures could be echoed back unchanged.
+- **Options / choice / why / agent:** (a) a provider SDK crate per vendor; (b) pass trace and progress handles as arguments everywhere; (c) **chosen**: an `async_trait` `Provider` with OpenAI-compatible and Anthropic adapters over one shared `reqwest` client, a cross-provider `Chain`, the failure-lab simulator and a `Scripted` test provider; tool arguments and provider data are `Box<RawValue>`; trace spans and progress lines travel in `tokio::task_local!` scopes, so adapters record attempts without new parameters. Trade-off: task-locals are invisible in signatures, so tests cover the scoping. The agent wrote the adapters and in-process axum test servers for retries, classification, fallback models, timeouts and key hiding; one bug it found itself: Anthropic needs `input` to be an object, not a JSON string.
+
 ## Anything else
 
 The Rust repository was started after the Go build was finished, so its history covers fewer days than the five-day window; commit timestamps are the real ones.
