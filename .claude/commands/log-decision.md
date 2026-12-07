@@ -1,4 +1,4 @@
-﻿---
+---
 description: Record a material decision in the hackathon worklog and prepare the commit trailer.
 argument-hint: <decision title>
 ---

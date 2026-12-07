@@ -1,4 +1,4 @@
-﻿---
+---
 description: Run the LLM failure drill (every failure-lab mode, the eval suite and a live check), then report.
 ---
 

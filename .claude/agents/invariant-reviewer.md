@@ -1,4 +1,4 @@
-﻿---
+---
 name: invariant-reviewer
 description: Reviews a diff against SkillPilot's hard invariants (ownership, labelled fallback, CSP, secrets, deterministic core). Use before committing changes to src/agent, src/web, src/auth or src/aisettings.
 tools: Read, Grep, Glob, Bash

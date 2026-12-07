@@ -1,4 +1,4 @@
-﻿---
+---
 description: Add a new typed tool to the SkillPilot mentor, with schema, validation, tests and an eval scenario.
 argument-hint: <tool_name> <what it does>
 ---

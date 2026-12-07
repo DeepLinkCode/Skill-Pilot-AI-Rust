@@ -2,10 +2,13 @@
 //! the skill graph -> dependency-ordered roadmap -> progress tracking with versioned replanning ->
 //! a bounded tool-calling AI mentor that degrades to a labelled deterministic fallback.
 
+pub mod agent;
 pub mod apperr;
+pub mod assignments;
 pub mod db;
 pub mod gaps;
 pub mod goals;
+pub mod library;
 pub mod llm;
 pub mod profile;
 pub mod roadmap;
