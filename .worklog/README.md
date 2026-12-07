@@ -63,6 +63,11 @@ The first command should list the commits for that decision. The second should s
 - **When / area / context:** day 2 · agent. The Go mentor's safety came from generic `newTool[In, Out]` with strict decoding, ownership checks in the services, approvals for destructive calls and a fallback that never re-runs executed tools. Rust has no runtime reflection, so the registry had to be rebuilt.
 - **Options / choice / why / agent:** (a) a JSON-schema crate deriving schemas from types; (b) a trait object per tool; (c) **chosen**: one `tool::<In, Out>()` constructor taking an async fn, where `In: Deserialize + Input` with `#[serde(deny_unknown_fields)]` and a `validate()`; hand-written strict schemas (identical to Go); `confirm_when` attaches a proposal check; `Mentor::respond` keeps the 4-call budget, the time budget via `tokio::time::timeout`, and the same intent fallback. Explicit schemas keep the model-facing contract stable; trade-off: schema and struct must be kept in sync by tests. The agent ported the 18 adversarial scenarios into `src/agenteval.rs` (18/18 on first run) and wrote DB-backed tests for approval single-use, foreign IDs and fallback labels.
 
+### D5. Auth and secrets with RustCrypto and a small hand-written OIDC client
+
+- **When / area / context:** day 2 · security. Needed Auth0 Authorization Code + PKCE with nonce, keyed session-token hashes, share-link HMACs and AES-GCM provider keys, matching the Go behaviour so the same `.env` works.
+- **Options / choice / why / agent:** (a) the `openidconnect` crate (large type surface, its own HTTP stack); (b) a session middleware crate with signed cookies; (c) **chosen**: discovery + JWKS + code exchange over the shared `reqwest` client, ID-token checks with `jsonwebtoken` (signature, issuer, audience, expiry, then nonce), HMAC-SHA256 token hashes in Postgres, and `aes-gcm` + `hkdf` with row-bound AAD for API keys. Around 200 lines that are easy to audit and test (RFC 7636 PKCE vector, keyed-hash test, single-use flows, race-safe identity link); trade-off: we own the protocol code. The agent wrote it; I kept the Go rule that identities match only by (issuer, subject), never email.
+
 ## Anything else
 
 The Rust repository was started after the Go build was finished, so its history covers fewer days than the five-day window; commit timestamps are the real ones.
