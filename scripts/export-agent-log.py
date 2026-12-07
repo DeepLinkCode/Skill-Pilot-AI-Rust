@@ -8,6 +8,8 @@ bearer/API-key-looking strings, the local user name and machine name.
 import io, json, os, re, sys
 
 EVENTS, ENV, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
+# Optional 4th argument: only export events at or after this ISO timestamp (e.g. one project's part of a session).
+SINCE = sys.argv[4] if len(sys.argv) > 4 else ''
 
 secrets = []
 for line in io.open(ENV, encoding='utf-8-sig'):
@@ -24,7 +26,8 @@ user = os.environ.get('USERNAME', 'user')
 host = os.environ.get('COMPUTERNAME', 'host')
 RULES = [
     (re.compile(r'(?i)[a-z]:[\\/]+users[\\/]+[^\\/\s"\']+'), '<HOME>'),
-    (re.compile(r'(?i)\b[a-z]:[\\/]+go-beyond-your-stack-starter'), '<REPO>'),
+    (re.compile(r'(?i)\b[a-z]:[\\/]+go-beyond-your-stack-starter'), '<GO_REPO>'),
+    (re.compile(r'(?i)\b[a-z]:[\\/]+skill-pilot-ai'), '<REPO>'),
     (re.compile(r'(?i)<HOME>[\\/]+appdata[^\s"\'`)]*'), '<APPDATA>'),
     (re.compile(r'(?i)<HOME>[\\/]+\.copilot[^\s"\'`)]*'), '<SESSION_DIR>'),
     (re.compile(r'(?i)\b[a-z]:\\[^\s"\'`)<>|]*'), '<PATH>'),
@@ -34,6 +37,7 @@ RULES = [
     (re.compile(r'\b(?:\d{1,3}\.){3}\d{1,3}\b'), '<IP>'),
     (re.compile(r'\bauth0\|[\w-]+'), '<AUTH0_SUBJECT>'),
     (re.compile(r'\b(AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[\w-]{10,}\.[\w-]+\.[\w-]+)'), '<SECRET>'),
+    (re.compile(r'\b[0-9a-f]{40,64}\b'), '<HASH>'),
     (re.compile(r'(?i)(bearer\s+)[\w.-]{12,}'), r'\1<SECRET>'),
     (re.compile(r'/share/[A-Za-z0-9_-]{43}'), '/share/<TOKEN>'),
     (re.compile(r'req_id=[^\s]+'), 'req_id=<ID>'),
@@ -91,6 +95,8 @@ for line in io.open(EVENTS, encoding='utf-8'):
     except ValueError:
         continue
     t, d, ts = e.get('type'), e.get('data') or {}, (e.get('timestamp') or '')[:16].replace('T', ' ')
+    if SINCE and (e.get('timestamp') or '') < SINCE:
+        continue
     if t == 'user.message':
         flush_tools()
         counts['user'] += 1
@@ -126,7 +132,7 @@ for line in io.open(EVENTS, encoding='utf-8'):
 flush_tools()
 
 head = ('# Agent session log (scrubbed)\n\n'
-        'Exported from the GitHub Copilot CLI session that built SkillPilot AI (VS Code agent mode). '
+        'Exported from the GitHub Copilot agent session (Copilot SDK in VS Code) that built SkillPilot AI. '
         f"{counts['user']} user messages, {counts['assistant']} agent messages, {counts['tools']} tool calls.\n\n"
         'Scrubbing: absolute paths, emails, account and object IDs, IP addresses, secret values, tokens, the local user and '
         'machine names are replaced by `<PLACEHOLDERS>`. Tool *results* and images are omitted (they can echo files or '

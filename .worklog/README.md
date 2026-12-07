@@ -78,6 +78,11 @@ The first command should list the commits for that decision. The second should s
 - **When / area / context:** day 2 · tooling, deployment. The Go container already serves the public URL on :8080; the Rust build had to run and be verified without disturbing it, against the same PostgreSQL server.
 - **Options / choice / why / agent:** (a) replace the Go container straight away; (b) a separate Postgres for Rust; (c) **chosen**: a two-stage build (`rust:1.95-slim` with a cached dependency layer → `distroless/cc-debian12:nonroot`, 54 MB, read-only root, no capabilities, `skillpilot healthcheck` as HEALTHCHECK) on port 8081 with its own `skillpilot_rs` database in the existing server; compose takes `APP_PORT`/`DB_NAME` so the same file serves both setups. CI runs `cargo fmt --check`, clippy with `-D warnings`, the test suite against a Postgres service, the scorecard, the worklog check and an image build. Trade-off: the public URL still points at the Go build until the proxy is switched. The agent wrote the files and verified health, restart persistence and the hardened flags locally.
 
+### D8. Honest README and scrubbed logs for the port
+
+- **When / area / context:** day 2 · documentation, agent setup. The README had to keep the Go version's sections and coverage but describe only what the Rust code actually does; the agent logs had to cover this repository's work without leaking keys, paths or emails.
+- **Options / choice / why / agent:** (a) copy the Go README and search-and-replace the stack names; (b) a short new README; (c) **chosen**: the same structure (capabilities, configuration, auth, deployment, security, architecture, agent design, failure handling, testing, limitations), rewritten against the Rust modules, commands and test counts, with new limitations stated plainly (the Auth0 flow has no fake-IdP end-to-end test yet, SQL is checked at runtime, and the public URL ran the Go build during the port). The exporter gained a `since` filter and hash/path rules, so the migration part of the session is exported alone and scanned for keys, emails, local paths and IPs. The agent drafted both; I checked every claim against a test or a browser run.
+
 ## Anything else
 
 The Rust repository was started after the Go build was finished, so its history covers fewer days than the five-day window; commit timestamps are the real ones.

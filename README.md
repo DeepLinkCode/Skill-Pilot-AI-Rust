@@ -1,75 +1,229 @@
-# Go beyond your stack  
+# SkillPilot AI
 
-**Build learning paths in an unfamiliar stack**
+**Your skills. Your next level. An AI that gets you there.**
 
-This repo contains the info to get you started with this challenge and submit your solution.
+SkillPilot is a full-stack **Rust** web app for the Proxify *Go Beyond Your Stack* hackathon (stack: **Rust**).
+It maps a developer's skills onto the official skill graph, works out the gaps to a target role or project,
+builds a learning roadmap ordered by dependencies, tracks progress, and adapts it all through a tool-calling AI mentor.
+It still works when no LLM is available.
 
-Questions go to the [#hackathon-2026](https://proxify.slack.com/archives/C0CM2646JDD) channel in the network Slack.
+> Challenge brief: [docs/CHALLENGE.md](docs/CHALLENGE.md) · Decision log: [.worklog/README.md](.worklog/README.md) · Agent instructions: [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md)
 
-## Your distance and stacks
+This repository is a complete Rust rewrite of an earlier Go build of the same product (that build is not part of this submission).
+The Go version served as the functional specification: the same schema, seed data, pages, rules and tests, ported to idiomatic Rust.
 
-Your distance (close, medium, or far) and available stacks are on your dashboard in the Proxify Hackathons app. Pick one stack for your solution and start building with it.
+## The five capabilities
 
-## In this repo
+| Capability | Where | How |
+|---|---|---|
+| **Skill profile** | *My Skills* | Profile, years of experience, learning preferences, skills with level 1–5 and years. Shows whether a level is self-reported or accepted from a milestone. **Import** from a CV, go.mod or package.json: deterministic matching with evidence, confirmed before saving. |
+| **Gap analysis** | *Skill Intelligence* | Pure Rust `gaps::analyze` over the skill graph: met / below target / missing, plus **implied prerequisite** gaps. Adding, removing or retargeting a requirement recalculates immediately. Includes an SVG **skill radar** and a dependency map by stage. |
+| **Learning path** | *Learning Roadmap* | Topological ordering on curated prerequisites. Each step has objectives, estimated hours, a rubric assignment and completion criteria. Steps can be reordered (prerequisite order is enforced). Export to **Markdown** or **iCalendar** (paced by weekly hours), or share a revocable **read-only link**. |
+| **Progress check** | *Roadmap*, *Progress*, *Overview* | State machine (not started / in progress / completed / blocked / skipped) with prerequisite gating, a "next step" recommendation and an event log. Changing the goal creates a **new roadmap version**: completed work is carried over, and the app shows what was kept, added, dropped and preserved. |
+| **Agent feature** | *AI Mentor* | One bounded tool-calling agent with 7 typed Rust tools. It writes coding challenges, evaluates pasted code against rubrics, updates progress and replans. It **streams its real progress** (SSE), shows a **timeline** of every model call, retry and tool, and asks for **approval** before replanning or resetting steps. On LLM failure you get a clearly labelled deterministic fallback, and the **Failure lab** reproduces six failure modes on demand. |
 
-- **`README.md`**: the one you and your agents are reading now.
-- **`skills.json`:** the skill graph, a simplified version of Proxify's skill taxonomy.
-- **`.worklog/README.md`:** the work log template.
-- **`STACK_TIERS.md`:** the stack tiers table, showing the stacks in each distance for every home stack.
+### Beyond the brief
 
-Clone this repo, then copy these files into your own new repository and build there. You can't push to this one. Your first commit in your own repository comes after kick-off.
-
-## What you need
-
-You need git and a coding agent signed in with your own account.
-
-**Never keep a secret.** No keys, tokens or `.env` values in your repo, your logs or the data your service stores.
-
-## The five core capabilities of your solution
-
-All five core capabilities must be shown working on screen in your demo.
-
-| Capability | It must |
+| | |
 |---|---|
-| Skill profile | Store skills, levels, experience and goal (a role, a project or a new stack) of users. |
-| Gap analysis | List the skills missing for the goal, starting from the skill graph. Additional skills can be added or removed. |
-| Learning path | Show the path to achieve the missing skills. |
-| Progress check | Tell when a step is done, what comes next, and what happens if the path changes. |
-| Agent feature | Show how the use of LLM/agent changes the experience. |
+| **Failure lab** | *Settings*: provider down, timeout, 429, bad key, invalid output, or a drop mid-loop after a real tool call. Each runs the real error path. |
+| **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a saved **study guide** written by the AI from those links only. With no AI, the guide is assembled from the curated list and labelled "Curated (no AI)". |
+| **AI providers** | *Settings → AI providers* (admins in `ADMIN_ACCOUNTS`): add any OpenAI-compatible endpoint or the native **Anthropic** Messages API, **fetch its models**, test one, and build a chain of up to 5 models across providers; outages, 429s and rejected keys fall through to the next provider. API keys are stored **AES-256-GCM encrypted** (HKDF from `SETTINGS_ENCRYPTION_KEY` or `SESSION_SECRET`, bound to the row) and only their last four characters are ever shown. Without a saved chain the `LLM_*` env settings apply. |
+| **Agent eval suite** | `cargo run --bin agenteval`: 18 scripted adversarial scenarios (prompt injection, foreign IDs, smuggled `user_id`, unknown tools, floods, loops, every failure mode). Keyless and deterministic; see [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md). |
+| **Human in the loop** | Replans, skips and resets proposed by the model wait for *Approve*; approval runs the same validated tool once. |
+| **Observability** | A per-turn trace (model, attempt, fallback model, tool, fallback) is stored with each run and drawn as an SVG timeline. |
+| **Quality gate** | CI runs `cargo fmt --check`, `clippy -D warnings`, the PostgreSQL-backed test suite, the scorecard, the worklog check and an image build. |
+| **Agentic practice** | [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [.claude/](.claude/) (commands, a review subagent, permissions) and scrubbed session logs in [.agent-logs](.agent-logs/). |
 
-Judges score every entry the same way. Your video must show the five core capabilities working. Then we score how idiomatic your code is in the stack you built in, and how well your agent feature works, including when an LLM call fails.
+## Quick start
 
-## Extensions
+Requirements: Rust 1.85+ (built with 1.95) and Docker.
 
-Done with the five core capabilities? Go further with features of your own, and show each one in your video. Extensions don't add points, but if two shortlisted entries are tied, the one with more extensions wins.
+```bash
+docker compose up -d db          # PostgreSQL 17 on localhost:5433
+cargo run                        # http://localhost:8080
+```
 
-## Interface and running it
+With no `AUTH0_DOMAIN` set, the app runs in **local development sign-in** mode. Open <http://localhost:8080/login> and click **Open the demo profile**. Migrations (embedded with `sqlx::migrate!`), the taxonomy import and goal templates run automatically at startup. With Auth0 configured, every page needs a real sign-in (see [Authentication](#authentication-auth0)).
 
-- Any interface works: API, command line or UI.
-- Your README explains how to run it locally.
+Run everything in Docker instead:
 
-## Submission checklist
+```bash
+docker compose --profile app up --build    # app on :8080 (APP_PORT), db on :5433
+```
 
-| Item | What we need |
+### Configuration
+
+Copy `.env.example` to `.env` (it is git-ignored and never baked into the image). Variables already set in the environment take precedence.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_ENV` | `development` | `production` enforces Auth0, an https `APP_BASE_URL`, a 32+ char `SESSION_SECRET` and Secure cookies, or startup fails |
+| `APP_BASE_URL` | `http://localhost:8080` | Canonical origin (no path); default for redirects and the OAuth callback |
+| `APP_ALLOWED_ORIGINS` | empty | Extra origins that may serve the same instance |
+| `TRUSTED_PROXIES` | empty | IPs/CIDRs whose `X-Forwarded-Proto/-For/-Host` are honoured; everyone else's are ignored |
+| `DATABASE_URL` | `postgres://skillpilot:skillpilot@localhost:5433/skillpilot?sslmode=disable` | PostgreSQL (compose sets it for the container) |
+| `POSTGRES_PASSWORD` / `DB_NAME` / `APP_PORT` | `skillpilot` / `skillpilot` / `8080` | docker-compose database password, app database name and published port |
+| `HTTP_ADDR` | `:8080` | Listen address |
+| `SESSION_SECRET` | random per start (dev only) | Keys session-token hashes |
+| `SESSION_IDLE_HOURS` / `SESSION_MAX_HOURS` | `24` / `168` | Sliding idle timeout and absolute lifetime |
+| `AUTH0_DOMAIN` / `AUTH0_CLIENT_ID` / `AUTH0_CLIENT_SECRET` | empty | Auth0 Regular Web Application; empty domain = local sign-in (dev only) |
+| `AUTH0_CALLBACK_URL` / `AUTH0_LOGOUT_URL` | `/callback` / `/` | Must be on an allowed origin; only the path is reused for the other origins |
+| `AUTH0_SCOPES` | `openid profile email` | Must include `openid` |
+| `AUTH0_COOKIE_SECURE` / `AUTH0_COOKIE_SAME_SITE` | `true` in production / `lax` | Cookies are always HttpOnly |
+| `DEMO_ACCOUNTS` | empty | Auth0 users (verified email or `auth0\|id`) that receive the synthetic demo profile |
+| `ADMIN_ACCOUNTS` | empty | Users allowed to manage AI providers (everyone in local development) |
+| `SETTINGS_ENCRYPTION_KEY` | `SESSION_SECRET` | Encrypts stored provider API keys (32+ chars when set) |
+| `RATE_LIMIT_LOGIN_PER_MINUTE` / `RATE_LIMIT_LLM_PER_MINUTE` | `20` / `12` | Sign-in starts per IP; mentor/evaluation calls per user |
+| `LOG_LEVEL` | `debug` (dev) / `info` (prod) | Logs are JSON in production (`tracing-subscriber`) |
+| `LLM_PROVIDER` | `none` | `none` (deterministic fallback) or `openai-compatible` |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | — | Any OpenAI-compatible `/chat/completions` endpoint with tool calling |
+| `LLM_FALLBACK_MODELS` | empty | Up to 3 models on the same endpoint, tried when the primary is overloaded or unreachable |
+| `LLM_TIMEOUT_SECONDS` | `30` | Per-attempt timeout |
+| `LLM_MAX_RETRIES` | `2` | Retries for timeouts, 429 and 5xx only |
+| `AGENT_MAX_TOOL_CALLS` | `4` | Tool executions allowed per mentor message |
+
+Example with a local Ollama: `LLM_PROVIDER=openai-compatible LLM_BASE_URL=http://localhost:11434/v1 LLM_MODEL=llama3.1`.
+
+### Authentication (Auth0)
+
+Create a **Regular Web Application** in Auth0 and register every origin that serves the app (Allowed Callback URLs, Allowed Logout URLs and Allowed Web Origins).
+
+Flow: `POST /login` → Universal Login (Authorization Code + PKCE S256, `state` and `nonce`) → `GET /callback`. The code is exchanged on the server; the ID token's signature (JWKS), issuer, audience, expiry and nonce are verified with `jsonwebtoken`. A server-side session is then created; only an opaque random token reaches the browser (HttpOnly, SameSite=Lax, Secure in production), and only its HMAC-SHA256 is stored. `POST /logout` revokes the session and ends the Auth0 session through `/v2/logout`. Accounts map to profiles by the stable `(iss, sub)` pair, never by email. Avatars use the Google/GitHub picture, else Gravatar for a verified email, else initials.
+
+**Demo account:** list a verified email (or `auth0|…` ID) in `DEMO_ACCOUNTS`; on first sign-in it receives the synthetic Alex Rivera profile. *Settings → Reset demo profile* links a fresh copy and archives the old one.
+
+### Themes
+
+Light, Dark and System (the default) are available from the sidebar, Settings and the sign-in page. The choice is stored per account and rendered as `<html data-theme>`; every colour is a CSS `light-dark()` token, so there is no flash and no inline script.
+
+## Production deployment (Docker)
+
+```bash
+cp .env.example .env    # set APP_ENV=production, APP_BASE_URL, SESSION_SECRET, AUTH0_*, POSTGRES_PASSWORD, TRUSTED_PROXIES
+docker compose --profile app up -d --build
+docker compose ps                          # app and db report (healthy)
+docker compose logs -f app                 # structured JSON logs
+```
+
+- The image is multi-stage: `rust:1.95-slim` builds a release binary (dependencies cached in their own layer), which runs on `gcr.io/distroless/cc-debian12:nonroot` (UID 65532, no shell; about 54 MB). In compose the root filesystem is read-only, all capabilities are dropped and `no-new-privileges` is set.
+- `HEALTHCHECK` runs `/skillpilot healthcheck` against `/healthz`, which reports only `status` and `database`.
+- Graceful shutdown on SIGTERM/Ctrl-C. All state lives in PostgreSQL; the app container is stateless and the CSS/JS/HTMX assets are embedded in the binary.
+- **Behind a reverse proxy:** terminate TLS at the proxy, forward `Host`, `X-Forwarded-Proto` and `X-Forwarded-For`, and add the proxy's address to `TRUSTED_PROXIES`. In production, requests on an origin that is not allowed are redirected to `APP_BASE_URL`, and HTTPS responses carry HSTS. `X-Accel-Buffering: no` is sent on the mentor stream so nginx does not buffer it.
+
+### Security notes
+
+- Every page and API route except `/login`, `/callback`, `/healthz`, `/share/{token}` and static files needs a valid server-side session. The API answers 401 and pages redirect to `/login?next=…`; `next` accepts only same-site paths.
+- The user ID only ever comes from the session; stores filter every query by it, so changing an ID in a URL returns 404.
+- CSRF: state-changing requests must come from an allowed origin (`Origin` / `Sec-Fetch-Site`), plus SameSite cookies. XSS: maud escapes everything and the CSP is `script-src 'self'; style-src 'self'; form-action 'self' https:`; LLM Markdown is rendered by an allow-list renderer that only emits https links.
+- Tokens, codes, cookies, API keys and prompts are never logged, traced or returned. Auth errors show fixed messages.
+
+## Architecture
+
+```
+src/
+  main.rs            config → pool → migrations → reference data → axum server (+ `healthcheck` subcommand)
+  bin/agenteval.rs   scripted adversarial scorecard
+  config.rs          env parsing + validation (fails fast on insecure production config)
+  db.rs, testdb.rs   sqlx pool, embedded migrations, scratch databases for tests
+  skills.rs          validated Graph (parents ≠ prerequisites), import, deterministic topological order
+  gaps.rs            pure deterministic gap analysis
+  roadmap/           content (rubrics), plan (Plan/Replan, state machine; pure), service (versioned persistence)
+  profile.rs, goals.rs   Skill DNA store and goal templates → user-owned goals (owner-scoped)
+  assignments.rs     rubric evaluation: validated LLM JSON or keyword heuristic, lineage across versions
+  llm/               Provider trait, OpenAI-compatible + Anthropic adapters, Chain, model listing, simulate, scripted, trace
+  aisettings.rs      admin-managed providers and model chain, AES-256-GCM API keys
+  agent/             typed tool registry, bounded mentor loop, intent fallback, approvals, traces
+  agenteval.rs       the 18 scenarios
+  library.rs         curated references per skill + cached AI study guides with fallback
+  skillimport.rs, export.rs   CV/go.mod/package.json matching · Markdown/iCalendar export and share links
+  auth/              OIDC (Auth0) code + PKCE + JWKS, identities, server-side sessions, avatars
+  app.rs             wiring (+ the demo profile)
+  web/               axum router, middleware, sessions, handlers, maud views
+migrations/          001–012, unchanged from the original schema
+seeds/               taxonomy.json (extensions + prerequisite edges) · goals.json · resources.json
+static/              app.css, app.js, htmx.min.js, logo.svg (embedded at compile time)
+```
+
+```mermaid
+flowchart LR
+  UI[maud + HTMX UI] --> H[axum handlers]
+  H --> D[Domain services<br/>profile · goals · gaps · roadmap · assignments]
+  H --> M[Mentor agent]
+  M -->|typed tools| D
+  M --> P{llm::Provider}
+  P -->|ok| OA[OpenAI-compatible / Anthropic / Chain]
+  P -->|error / none| FB[Deterministic intent fallback<br/>same tools]
+  D --> PG[(PostgreSQL)]
+```
+
+Domain modules never import `web`. The LLM never sees SQL, and it never gets to choose a user ID: tools take that ID from the server-side session.
+
+### Agent design
+
+1. The prompt carries a factual context snapshot (profile, goal, gap counts, roadmap with `step_id`s) plus the tool schemas.
+2. Each tool call is **strictly decoded** into a Rust struct (`#[serde(deny_unknown_fields)]`), validated, ownership-checked, and run against the same services the UI uses.
+3. The loop is bounded by `AGENT_MAX_TOOL_CALLS` and a total time budget (`tokio::time::timeout`). After the limit, tools are withheld so the model has to answer.
+4. `update_progress` may only mark a step `completed` if a passing evaluation exists.
+5. Messages and `agent_runs` (mode, provider, model, tool calls, latency, trace) are persisted and shown.
+
+| Tool | Effect |
 |---|---|
-| Repository | A link to your code in your own public repository. |
-| README | Names the stack you built in and explains how to run the service locally. |
-| Stack | The stack you built in, entered in the submission form. |
-| Demo video | Up to 3 minutes, screen recording only. All five core capabilities running on screen. Host it anywhere (YouTube, Vimeo, Loom) and send the link. |
-| Decision log | Your main decisions and why you made them. Use the template, keep it under 200 lines, and be kind to the humans that will read it. |
-| Agent files | Your agent configuration as it lives in your repo (for example AGENTS.md, hooks, plugins, a `.claude` folder), plus any session logs your tool keeps. There's no set format. Remove paths, emails and account IDs from your logs before you submit. |
-| Git history | Keep it as it is: don't squash, rebase or force-push. |
+| `analyze_skill_gaps` | read: deterministic gaps for the active goal |
+| `generate_learning_path` | create roadmap if missing |
+| `get_progress` | read: completion, next step, optionally all steps |
+| `update_progress` | status transition (guarded; skip/block/reset need approval) |
+| `evaluate_assignment` | rubric review of a submission |
+| `replan_learning_path` | new roadmap version + change summary (needs approval) |
+| `get_learning_resources` | curated, link-checked references for a step |
 
-If your tool keeps no session logs, you can still submit your solution. The downside is that your agentic engineering practice will not be reviewed.
+### Failure handling
 
-## Where to submit
+| Failure | Behaviour |
+|---|---|
+| No provider configured | Mentor, evaluator and study guides run in labelled fallback mode; all five capabilities still work |
+| Timeout / 429 / 5xx | Bounded exponential backoff with jitter (honours `Retry-After`), then the next model or provider, then fallback |
+| 401/403, 400 | No retry; classified message; an auth failure moves to the next provider in the chain |
+| Provider rejects `response_format` | One retry without JSON mode |
+| Invalid / empty model output, bad evaluation JSON | Rejected by validation → heuristic evaluation or fallback reply |
+| Failure after tools already ran | Tools are **not** re-run; their results are reported in the fallback reply |
+| Malformed tool arguments / unknown tool | Error returned to the model as a tool result; shown in the trace |
+| Database down | `/healthz` returns 503 `degraded`; handlers return a safe 500 message, details only in logs |
 
-Submit using the challenge page in the Proxify Hackathons app, **before Wed 9 Dec, 09:00 CET**. Results come on Mon 14 Dec, 12:00 CET.
+## Testing
 
-## Rules reminder
+```bash
+docker compose up -d db
+cargo test                         # DB tests skip if Postgres is unreachable
+REQUIRE_DB=1 cargo test            # fail instead of skip (PowerShell: $env:REQUIRE_DB='1')
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+cargo run --bin agenteval          # scorecard; `-- --md docs/AGENT_EVAL.md` writes Markdown
+```
 
-- Solo.
-- No client code or client data in your repo, your video or your examples.
-- Your first commit comes after kick-off. Public templates, generators, libraries, plugins, and skills are fine; your own earlier code isn't, unless it's a public plugin or skill you wrote that other people already use.
-- Build in one of the stacks that was assigned based on your distance tier. Solutions built in a different stack are discarded.
-- Deadline: Wed 9 Dec, 09:00 CET.
+Each DB test creates and drops its own database (`testdb::provision`). Current suite: 58 unit tests, 18 integration tests (stores, HTTP, LLM adapters) and the 18-scenario eval suite. Coverage includes:
+
+- graph validation (duplicates, unknown parents, cycles), topological order, gap classification and coverage, replanning carry-over, the transition table
+- the OpenAI and Anthropic adapters against in-process axum servers (retry, classification, fallback models, timeout, no key leakage), the cross-provider chain
+- evaluation validation and pass-rule override, strict tool argument decoding, the completion guard, approvals (single use, owner-scoped), every fallback path
+- session store (keyed hashes, revocation, single-use login flows, race-safe identity linking), PKCE test vector, trusted-proxy handling, production config validation, encrypted provider keys
+- a full HTTP journey through the router (every page has the CSP and no inline styles), CSRF rejection, foreign IDs (404), forged and revoked cookies, the SSE stream
+
+## Known limitations
+
+- The live public URL of the hackathon deployment ran the earlier Go build during the port; the Rust container was verified side by side on port 8081 against the same PostgreSQL server.
+- The Auth0 flow is covered by unit tests (PKCE, state binding, return-path sanitising, identity linking) but not by an end-to-end test against a fake identity provider, as the Go build had.
+- The AI provider chain is global and admin-managed; per-user model choice is not offered. Rotating `SETTINGS_ENCRYPTION_KEY` (or `SESSION_SECRET` when it is the fallback) makes stored API keys unreadable.
+- Evaluations never run code. The heuristic looks for rubric evidence keywords; the LLM review judges only the text.
+- Prerequisite edges, goal templates and Learning Library links are curated by hand and partial.
+- The rate limiter is in-memory, per instance. SQL is checked at runtime, not at compile time (no `sqlx` offline cache).
+- The mentor streams progress steps, not answer tokens: the final reply is validated as a whole before it is shown.
+
+## Submission
+
+- Stack: **Rust** (Rust 1.95, axum 0.8, sqlx 0.8, maud, HTMX 2, PostgreSQL 17, reqwest + jsonwebtoken + Auth0)
+- Repository URL / demo video: *to be added by the author*
+- Decision log: [.worklog/README.md](.worklog/README.md)
+- Agent configuration: [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [.claude/](.claude/)
+- Agent session logs (scrubbed): [.agent-logs](.agent-logs/)
+- Agent evaluation scorecard: [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) · demo script: [docs/DEMO.md](docs/DEMO.md)
