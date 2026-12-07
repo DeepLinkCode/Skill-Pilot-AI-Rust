@@ -1,0 +1,5 @@
+/target
+.env
+*.exe
+/tmp/
+scorecard.md

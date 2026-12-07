@@ -1,0 +1,11 @@
+//! SkillPilot AI: adaptive developer learning. Skill DNA profile -> deterministic gap analysis on
+//! the skill graph -> dependency-ordered roadmap -> progress tracking with versioned replanning ->
+//! a bounded tool-calling AI mentor that degrades to a labelled deterministic fallback.
+
+pub mod apperr;
+pub mod db;
+pub mod gaps;
+pub mod goals;
+pub mod profile;
+pub mod roadmap;
+pub mod skills;

@@ -1,0 +1,146 @@
+{
+  "about": "Curated learning references per skill for the Learning Library. Skill names must exist in the taxonomy. Every URL is checked by scripts/check-resources.ps1. kind: docs | tutorial | practice | reference | article | course.",
+  "skills": {
+    "Golang": [
+      {"title": "A Tour of Go", "url": "https://go.dev/tour/", "kind": "tutorial", "note": "Interactive basics in the browser."},
+      {"title": "Effective Go", "url": "https://go.dev/doc/effective_go", "kind": "docs", "note": "How idiomatic Go is written."},
+      {"title": "Go by Example", "url": "https://gobyexample.com/", "kind": "reference", "note": "Short annotated programs per feature."},
+      {"title": "Go documentation", "url": "https://go.dev/doc/", "kind": "docs", "note": "Official docs, tutorials and the spec."},
+      {"title": "Go Playground", "url": "https://go.dev/play/", "kind": "practice", "note": "Run snippets without installing Go."}
+    ],
+    "Go Concurrency": [
+      {"title": "Tour of Go: Concurrency", "url": "https://go.dev/tour/concurrency/1", "kind": "tutorial", "note": "Goroutines, channels, select, mutexes."},
+      {"title": "Go Concurrency Patterns: Pipelines", "url": "https://go.dev/blog/pipelines", "kind": "article", "note": "Fan-out, fan-in and cancellation."},
+      {"title": "Package context", "url": "https://pkg.go.dev/context", "kind": "docs", "note": "Deadlines and cancellation across goroutines."},
+      {"title": "The Go Memory Model", "url": "https://go.dev/ref/mem", "kind": "reference", "note": "What happens-before means in Go."},
+      {"title": "Go by Example: Goroutines", "url": "https://gobyexample.com/goroutines", "kind": "practice", "note": "Small runnable examples."}
+    ],
+    "Go Testing": [
+      {"title": "Package testing", "url": "https://pkg.go.dev/testing", "kind": "docs", "note": "Tests, benchmarks, fuzzing, subtests."},
+      {"title": "Tutorial: Add a test", "url": "https://go.dev/doc/tutorial/add-a-test", "kind": "tutorial", "note": "Your first go test."},
+      {"title": "Table-driven tests", "url": "https://go.dev/wiki/TableDrivenTests", "kind": "article", "note": "The idiomatic test shape."},
+      {"title": "Tutorial: Getting started with fuzzing", "url": "https://go.dev/doc/tutorial/fuzz", "kind": "tutorial", "note": "Let Go find inputs that break you."},
+      {"title": "Package net/http/httptest", "url": "https://pkg.go.dev/net/http/httptest", "kind": "reference", "note": "Test HTTP handlers and clients."}
+    ],
+    "Go Web Services": [
+      {"title": "Package net/http", "url": "https://pkg.go.dev/net/http", "kind": "docs", "note": "Servers, handlers, clients and routing."},
+      {"title": "Routing enhancements in Go 1.22", "url": "https://go.dev/blog/routing-enhancements", "kind": "article", "note": "Methods and wildcards in ServeMux."},
+      {"title": "Tutorial: Developing a RESTful API", "url": "https://go.dev/doc/tutorial/web-service-gin", "kind": "tutorial", "note": "Build a small JSON API."},
+      {"title": "Accessing relational databases", "url": "https://go.dev/doc/database/", "kind": "docs", "note": "database/sql, transactions, prepared statements."},
+      {"title": "Package log/slog", "url": "https://pkg.go.dev/log/slog", "kind": "reference", "note": "Structured logging for services."}
+    ],
+    "PostgreSQL": [
+      {"title": "PostgreSQL tutorial (official)", "url": "https://www.postgresql.org/docs/current/tutorial.html", "kind": "tutorial", "note": "Tables, queries, joins, transactions."},
+      {"title": "PostgreSQL documentation", "url": "https://www.postgresql.org/docs/current/", "kind": "docs", "note": "The complete manual."},
+      {"title": "Use The Index, Luke", "url": "https://use-the-index-luke.com/", "kind": "article", "note": "SQL indexing and performance."},
+      {"title": "pgx driver for Go", "url": "https://github.com/jackc/pgx", "kind": "reference", "note": "The Go driver SkillPilot itself uses."}
+    ],
+    "SQL": [
+      {"title": "SQLBolt", "url": "https://sqlbolt.com/", "kind": "practice", "note": "Interactive SQL lessons."},
+      {"title": "PostgreSQL: The SQL language", "url": "https://www.postgresql.org/docs/current/sql.html", "kind": "docs", "note": "Syntax, queries, data types."},
+      {"title": "Use The Index, Luke", "url": "https://use-the-index-luke.com/", "kind": "article", "note": "Why queries are slow and how to fix them."}
+    ],
+    "Docker": [
+      {"title": "Docker: Get started", "url": "https://docs.docker.com/get-started/", "kind": "tutorial", "note": "Images, containers, volumes."},
+      {"title": "Dockerfile reference", "url": "https://docs.docker.com/reference/dockerfile/", "kind": "reference", "note": "Every instruction explained."},
+      {"title": "Building best practices", "url": "https://docs.docker.com/build/building/best-practices/", "kind": "article", "note": "Small, cache-friendly, secure images."},
+      {"title": "Docker Compose", "url": "https://docs.docker.com/compose/", "kind": "docs", "note": "Multi-container apps for development."}
+    ],
+    "Git": [
+      {"title": "Pro Git (free book)", "url": "https://git-scm.com/book/en/v2", "kind": "course", "note": "From basics to internals."},
+      {"title": "Learn Git Branching", "url": "https://learngitbranching.js.org/", "kind": "practice", "note": "Visual, interactive branching drills."},
+      {"title": "Git reference", "url": "https://git-scm.com/docs", "kind": "reference", "note": "Every command and option."}
+    ],
+    "HTML": [
+      {"title": "MDN: HTML", "url": "https://developer.mozilla.org/en-US/docs/Web/HTML", "kind": "docs", "note": "Elements, attributes, forms."},
+      {"title": "web.dev: Learn HTML", "url": "https://web.dev/learn/html", "kind": "course", "note": "Semantic, accessible markup."}
+    ],
+    "CSS": [
+      {"title": "MDN: CSS", "url": "https://developer.mozilla.org/en-US/docs/Web/CSS", "kind": "docs", "note": "Properties, selectors, layout."},
+      {"title": "web.dev: Learn CSS", "url": "https://web.dev/learn/css", "kind": "course", "note": "Box model to grid and custom properties."},
+      {"title": "Flexbox Froggy", "url": "https://flexboxfroggy.com/", "kind": "practice", "note": "A game for learning flexbox."}
+    ],
+    "JavaScript": [
+      {"title": "MDN: JavaScript Guide", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide", "kind": "docs", "note": "The language from the ground up."},
+      {"title": "The Modern JavaScript Tutorial", "url": "https://javascript.info/", "kind": "tutorial", "note": "Thorough, example-driven."}
+    ],
+    "TypeScript": [
+      {"title": "TypeScript Handbook", "url": "https://www.typescriptlang.org/docs/handbook/intro.html", "kind": "docs", "note": "Types, generics, narrowing."},
+      {"title": "TypeScript Playground", "url": "https://www.typescriptlang.org/play", "kind": "practice", "note": "Try types in the browser."}
+    ],
+    "Python": [
+      {"title": "The Python Tutorial", "url": "https://docs.python.org/3/tutorial/", "kind": "tutorial", "note": "The official introduction."},
+      {"title": "Python standard library", "url": "https://docs.python.org/3/library/", "kind": "reference", "note": "Batteries included."},
+      {"title": "PEP 8 style guide", "url": "https://peps.python.org/pep-0008/", "kind": "article", "note": "How Python code is written."}
+    ],
+    "REST API": [
+      {"title": "MDN: HTTP", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP", "kind": "docs", "note": "Methods, headers, caching, CORS."},
+      {"title": "HTTP response status codes", "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status", "kind": "reference", "note": "Which status to return when."},
+      {"title": "OpenAPI Specification", "url": "https://spec.openapis.org/oas/latest.html", "kind": "reference", "note": "Describe an API contract."}
+    ],
+    "OpenAI API": [
+      {"title": "OpenAI API overview", "url": "https://platform.openai.com/docs/overview", "kind": "docs", "note": "Models, chat completions, responses."},
+      {"title": "OpenAI Cookbook", "url": "https://cookbook.openai.com/", "kind": "tutorial", "note": "Worked examples and recipes."},
+      {"title": "Gemini OpenAI compatibility", "url": "https://ai.google.dev/gemini-api/docs/openai", "kind": "reference", "note": "Same API shape against Gemini (used by SkillPilot)."}
+    ],
+    "Prompt Engineering": [
+      {"title": "Anthropic: Prompt engineering overview", "url": "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview", "kind": "docs", "note": "Clear instructions, examples, structure."},
+      {"title": "Prompt Engineering Guide", "url": "https://www.promptingguide.ai/", "kind": "reference", "note": "Techniques catalogue with examples."},
+      {"title": "Gemini: Prompt design strategies", "url": "https://ai.google.dev/gemini-api/docs/prompting-strategies", "kind": "article", "note": "Practical prompting patterns."}
+    ],
+    "LLM Tool Calling": [
+      {"title": "OpenAI: Function calling", "url": "https://platform.openai.com/docs/guides/function-calling", "kind": "docs", "note": "Schemas, tool_calls and results."},
+      {"title": "Anthropic: Tool use", "url": "https://docs.anthropic.com/en/docs/build-with-claude/tool-use/overview", "kind": "docs", "note": "Defining tools and handling results."},
+      {"title": "Gemini: Function calling", "url": "https://ai.google.dev/gemini-api/docs/function-calling", "kind": "tutorial", "note": "Tool loops with Gemini."},
+      {"title": "Model Context Protocol", "url": "https://modelcontextprotocol.io/", "kind": "reference", "note": "A standard way to expose tools to agents."}
+    ],
+    "Agent Orchestration": [
+      {"title": "Anthropic: Building effective agents", "url": "https://www.anthropic.com/engineering/building-effective-agents", "kind": "article", "note": "Workflows vs agents, when to use which."},
+      {"title": "OpenAI Agents SDK", "url": "https://openai.github.io/openai-agents-python/", "kind": "docs", "note": "Agents, handoffs, guardrails, tracing."},
+      {"title": "Model Context Protocol", "url": "https://modelcontextprotocol.io/", "kind": "reference", "note": "Connect agents to tools and data."}
+    ],
+    "RAG": [
+      {"title": "Prompting Guide: RAG", "url": "https://www.promptingguide.ai/techniques/rag", "kind": "article", "note": "What retrieval-augmented generation is."},
+      {"title": "Anthropic: Contextual retrieval", "url": "https://www.anthropic.com/news/contextual-retrieval", "kind": "article", "note": "Better chunks, better answers."},
+      {"title": "pgvector", "url": "https://github.com/pgvector/pgvector", "kind": "reference", "note": "Vector search inside PostgreSQL."}
+    ],
+    "AI Engineering": [
+      {"title": "Hugging Face Learn", "url": "https://huggingface.co/learn", "kind": "course", "note": "Free courses on LLMs and agents."},
+      {"title": "OpenAI: Evals guide", "url": "https://platform.openai.com/docs/guides/evals", "kind": "docs", "note": "Measuring model behaviour."},
+      {"title": "Anthropic: Building effective agents", "url": "https://www.anthropic.com/engineering/building-effective-agents", "kind": "article", "note": "Patterns from production systems."}
+    ],
+    "HTMX": [
+      {"title": "htmx documentation", "url": "https://htmx.org/docs/", "kind": "docs", "note": "Attributes, swaps, events."},
+      {"title": "htmx examples", "url": "https://htmx.org/examples/", "kind": "practice", "note": "Common UI patterns, server-rendered."},
+      {"title": "Hypermedia Systems (free book)", "url": "https://hypermedia.systems/", "kind": "course", "note": "Why hypermedia, by the htmx authors."}
+    ],
+    "Kubernetes": [
+      {"title": "Kubernetes documentation", "url": "https://kubernetes.io/docs/home/", "kind": "docs", "note": "Concepts, tasks, reference."},
+      {"title": "Kubernetes basics tutorial", "url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/", "kind": "tutorial", "note": "Deploy, expose, scale, update."}
+    ],
+    "React.js": [
+      {"title": "React: Learn", "url": "https://react.dev/learn", "kind": "tutorial", "note": "The official guided course."},
+      {"title": "React reference", "url": "https://react.dev/reference/react", "kind": "reference", "note": "Hooks and APIs."}
+    ],
+    "Node.js": [
+      {"title": "Node.js: Learn", "url": "https://nodejs.org/en/learn", "kind": "tutorial", "note": "Official getting-started guides."},
+      {"title": "Node.js API docs", "url": "https://nodejs.org/docs/latest/api/", "kind": "reference", "note": "Every built-in module."}
+    ],
+    "Linux": [
+      {"title": "Linux Journey", "url": "https://linuxjourney.com/", "kind": "tutorial", "note": "Command line to processes and networking."},
+      {"title": "Bash reference manual", "url": "https://www.gnu.org/software/bash/manual/", "kind": "reference", "note": "The shell, completely."}
+    ],
+    "GitHub Actions": [
+      {"title": "GitHub Actions documentation", "url": "https://docs.github.com/en/actions", "kind": "docs", "note": "Workflows, jobs, runners, secrets."}
+    ],
+    "Redis": [
+      {"title": "Redis documentation", "url": "https://redis.io/docs/latest/", "kind": "docs", "note": "Data types, persistence, patterns."}
+    ],
+    "PHP": [
+      {"title": "PHP manual", "url": "https://www.php.net/manual/en/", "kind": "docs", "note": "Language and functions reference."}
+    ],
+    "Laravel": [
+      {"title": "Laravel documentation", "url": "https://laravel.com/docs", "kind": "docs", "note": "The framework, end to end."}
+    ]
+  }
+}

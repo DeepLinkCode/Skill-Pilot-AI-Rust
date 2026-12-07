@@ -35,46 +35,24 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
-| Extensions built, if any | |
+| Stack you built in | Rust (axum, sqlx, maud, HTMX, PostgreSQL) |
+| Interface (API, CLI, UI, other) | Server-rendered web UI (maud + HTMX) plus a small JSON API (`/api/v1/*`); Auth0 sign-in |
+| Coding agent(s) and model(s) | GitHub Copilot agent mode (Copilot SDK in VS Code), Claude models |
+| LLM used in the agent feature | Any OpenAI-compatible or Anthropic model chosen in Settings (cross-provider fallback chain); a labelled deterministic fallback when none works |
+| Extensions built, if any | Learning Library; Failure lab; adversarial agent eval suite; approvals for destructive agent actions; per-turn trace timeline; live progress streaming (SSE); CV / go.mod / package.json import; SVG skill radar; Markdown and iCalendar export; share links; admin-managed AI providers with encrypted keys |
 
 ## Decisions
 
-Copy the block below once per decision.
+### D1. Rewrite the Go build in Rust as a modular monolith: axum + sqlx + maud + HTMX
 
-### D1. Title of the decision
+- **When / area / context:** day 1 · architecture. The first build was in Go, which is not an eligible stack for this account (Rust or Elixir). It had to be rebuilt in Rust with the same features, UI and data model, and no Go at runtime.
+- **Options / choice / why / agent:** (a) Leptos/Yew SPA plus an API; (b) Loco/Rocket full-stack framework; (c) **chosen**: one crate with axum, sqlx (runtime queries, embedded migrations), maud templates and the existing HTMX/CSS/JS assets. maud is compile-time checked like Templ, so the CSP-strict, no-build-step UI ports one component at a time; sqlx keeps the SQL identical to the Go version. Trade-off: no compile-time SQL checking, which would need a live DB or an offline cache in CI. The agent audited every Go package and checked current crate versions; I chose the stack.
 
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
+### D2. Port the deterministic core first, pure and unit-tested, on the same schema
 
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
-
-- **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **When / area / context:** day 1 · domain logic, data. Gaps, ordering, replanning and the state machine carry the five capabilities; their behaviour had to match the Go build exactly.
+- **Options / choice / why / agent:** (a) redesign the model idiomatically from scratch; (b) port handlers first and fill in logic later; (c) **chosen**: copy the 12 SQL migrations and seed files unchanged, then port `skills`, `gaps` and `roadmap::{content,plan}` as I/O-free modules with the Go test cases, before any HTTP code. Same data, so both builds can be compared side by side; trade-off: some Go-isms in the schema remain. The agent translated the algorithms (Kahn topological sort with deterministic tie-breaks, colouring DFS for cycles, carry-over rules) and their tests.
 
 ## Anything else
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+The Rust repository was started after the Go build was finished, so its history covers fewer days than the five-day window; commit timestamps are the real ones.
