@@ -140,8 +140,7 @@ const NPM_PACKAGES: &[(&str, &str)] = &[
     ("htmx.org", "HTMX"),
 ];
 
-static YEARS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(\d{1,2}(?:\.\d)?)\+?\s*(?:years?|yrs?)\b").expect("regex"));
+static YEARS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(\d{1,2}(?:\.\d)?)\+?\s*(?:years?|yrs?)\b").expect("regex"));
 static CLAUSE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[.;!?]\s+|[\n;•|]").expect("regex"));
 
 /// Maps stated experience to a starting proficiency the user can adjust.
@@ -218,46 +217,19 @@ impl Matcher {
         Detection { kind, matches }
     }
 
-    fn add(
-        &self,
-        found: &mut BTreeMap<i32, Match>,
-        name: &str,
-        evidence: &str,
-        years: f64,
-        from_years: bool,
-    ) {
+    fn add(&self, found: &mut BTreeMap<i32, Match>, name: &str, evidence: &str, years: f64, from_years: bool) {
         let Some((id, canonical)) = self.by_name.get(&name.to_lowercase()) else {
             return;
         };
-        let level = if from_years {
-            level_for_years(years)
-        } else {
-            Level::BASIC
-        };
+        let level = if from_years { level_for_years(years) } else { Level::BASIC };
         match found.get_mut(id) {
             Some(cur) => {
                 if from_years && (!cur.from_years || years > cur.years) {
-                    *cur = Match {
-                        level,
-                        years,
-                        evidence: evidence.into(),
-                        from_years: true,
-                        ..cur.clone()
-                    };
+                    *cur = Match { level, years, evidence: evidence.into(), from_years: true, ..cur.clone() };
                 }
             }
             None => {
-                found.insert(
-                    *id,
-                    Match {
-                        skill_id: *id,
-                        name: canonical.clone(),
-                        level,
-                        years,
-                        evidence: evidence.into(),
-                        from_years,
-                    },
-                );
+                found.insert(*id, Match { skill_id: *id, name: canonical.clone(), level, years, evidence: evidence.into(), from_years });
             }
         }
     }
@@ -289,27 +261,11 @@ impl Matcher {
     /// Clause by clause; a "N years" phrase applies to skills in the same clause, nearest wins.
     fn prose(&self, text: &str, found: &mut BTreeMap<i32, Match>) {
         for clause in CLAUSE.split(text) {
-            let years: Vec<(usize, f64)> = YEARS
-                .captures_iter(clause)
-                .filter_map(|c| {
-                    Some((
-                        c.get(0)?.start(),
-                        c[1].parse::<f64>().ok().filter(|v| *v <= 60.0)?,
-                    ))
-                })
-                .collect();
+            let years: Vec<(usize, f64)> =
+                YEARS.captures_iter(clause).filter_map(|c| Some((c.get(0)?.start(), c[1].parse::<f64>().ok().filter(|v| *v <= 60.0)?))).collect();
             for (skill, pos) in self.find(clause) {
-                let best = years
-                    .iter()
-                    .min_by_key(|(p, _)| p.abs_diff(pos))
-                    .map(|(_, y)| *y);
-                self.add(
-                    found,
-                    &skill,
-                    &excerpt(clause, pos),
-                    best.unwrap_or(0.0),
-                    best.is_some(),
-                );
+                let best = years.iter().min_by_key(|(p, _)| p.abs_diff(pos)).map(|(_, y)| *y);
+                self.add(found, &skill, &excerpt(clause, pos), best.unwrap_or(0.0), best.is_some());
             }
         }
     }
@@ -380,19 +336,12 @@ mod tests {
     use super::*;
 
     fn m() -> Matcher {
-        Matcher::new(
-            &crate::skills::parse(
-                include_str!("../skills.json"),
-                include_str!("../seeds/taxonomy.json"),
-            )
-            .unwrap(),
-        )
+        Matcher::new(&crate::skills::parse(include_str!("../skills.json"), include_str!("../seeds/taxonomy.json")).unwrap())
     }
 
     #[test]
     fn prose_uses_nearest_years_in_same_clause() {
-        let d = m()
-            .detect("6 years building Go services with PostgreSQL; some Docker. I go to meetups.");
+        let d = m().detect("6 years building Go services with PostgreSQL; some Docker. I go to meetups.");
         assert_eq!(d.kind, Kind::Text);
         let by: HashMap<_, _> = d.matches.iter().map(|x| (x.name.as_str(), x)).collect();
         assert_eq!(by["Golang"].level, Level::ADVANCED);
@@ -406,14 +355,8 @@ mod tests {
         let d = m().detect("module x\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.0.0\n\tgithub.com/stretchr/testify v1\n)\n");
         assert_eq!(d.kind, Kind::GoMod);
         let names: Vec<_> = d.matches.iter().map(|x| x.name.as_str()).collect();
-        assert!(
-            names.contains(&"PostgreSQL")
-                && names.contains(&"Go Testing")
-                && names.contains(&"Golang")
-        );
-        let p = m().detect(
-            r#"{"dependencies":{"react":"^18","htmx.org":"2"},"devDependencies":{"jest":"29"}}"#,
-        );
+        assert!(names.contains(&"PostgreSQL") && names.contains(&"Go Testing") && names.contains(&"Golang"));
+        let p = m().detect(r#"{"dependencies":{"react":"^18","htmx.org":"2"},"devDependencies":{"jest":"29"}}"#);
         assert_eq!(p.kind, Kind::PackageJson);
         assert!(p.matches.iter().any(|x| x.name == "HTMX"));
     }

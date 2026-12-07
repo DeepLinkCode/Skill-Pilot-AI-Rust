@@ -41,10 +41,7 @@ impl ToolError {
 
     /// Expected failures that are not worth an error log.
     pub fn expected(&self) -> bool {
-        !matches!(
-            self,
-            ToolError::App(AppError::Internal(_) | AppError::Timeout)
-        )
+        !matches!(self, ToolError::App(AppError::Internal(_) | AppError::Timeout))
     }
 }
 
@@ -57,20 +54,8 @@ pub struct Proposal {
 }
 
 type BoxFut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-type RunFn = Arc<
-    dyn for<'a> Fn(
-            &'a Domain,
-            i64,
-            &'a RawValue,
-        ) -> BoxFut<'a, Result<serde_json::Value, ToolError>>
-        + Send
-        + Sync,
->;
-type ProposeFn = Arc<
-    dyn for<'a> Fn(&'a Domain, i64, &'a RawValue) -> BoxFut<'a, Result<Proposal, ToolError>>
-        + Send
-        + Sync,
->;
+type RunFn = Arc<dyn for<'a> Fn(&'a Domain, i64, &'a RawValue) -> BoxFut<'a, Result<serde_json::Value, ToolError>> + Send + Sync>;
+type ProposeFn = Arc<dyn for<'a> Fn(&'a Domain, i64, &'a RawValue) -> BoxFut<'a, Result<Proposal, ToolError>> + Send + Sync>;
 
 pub struct Tool {
     pub spec: ToolSpec,
@@ -91,8 +76,7 @@ pub fn decode<I: Input>(raw: &RawValue) -> Result<I, ToolError> {
     let s = raw.get().trim();
     let s = if s.is_empty() || s == "null" { "{}" } else { s };
     let mut v: I = serde_json::from_str(s).map_err(|e| ToolError::BadArguments(e.to_string()))?;
-    v.validate()
-        .map_err(|e| ToolError::BadArguments(e.to_string()))?;
+    v.validate().map_err(|e| ToolError::BadArguments(e.to_string()))?;
     Ok(v)
 }
 
@@ -104,11 +88,7 @@ where
 {
     let f = Arc::new(f);
     Tool {
-        spec: ToolSpec {
-            name: name.into(),
-            description: desc.into(),
-            parameters: raw_json(schema),
-        },
+        spec: ToolSpec { name: name.into(), description: desc.into(), parameters: raw_json(schema) },
         mutates,
         run: Arc::new(move |d, uid, raw| {
             let f = f.clone();
@@ -158,10 +138,7 @@ pub struct Registry {
 
 impl Registry {
     pub fn specs(&self) -> Vec<ToolSpec> {
-        self.order
-            .iter()
-            .map(|n| self.tools[n].spec.clone())
-            .collect()
+        self.order.iter().map(|n| self.tools[n].spec.clone()).collect()
     }
 
     pub fn get(&self, name: &str) -> Option<&Tool> {
@@ -169,30 +146,14 @@ impl Registry {
     }
 
     /// Runs a tool for `user_id` (from the session).
-    pub async fn execute(
-        &self,
-        user_id: i64,
-        name: &str,
-        args: &RawValue,
-    ) -> Result<serde_json::Value, ToolError> {
-        let t = self
-            .tools
-            .get(name)
-            .ok_or_else(|| ToolError::Unknown(name.into()))?;
+    pub async fn execute(&self, user_id: i64, name: &str, args: &RawValue) -> Result<serde_json::Value, ToolError> {
+        let t = self.tools.get(name).ok_or_else(|| ToolError::Unknown(name.into()))?;
         (t.run)(&self.domain, user_id, args).await
     }
 
     /// Whether running `name` with `args` needs the user's approval first.
-    pub async fn propose(
-        &self,
-        user_id: i64,
-        name: &str,
-        args: &RawValue,
-    ) -> Result<Proposal, ToolError> {
-        let t = self
-            .tools
-            .get(name)
-            .ok_or_else(|| ToolError::Unknown(name.into()))?;
+    pub async fn propose(&self, user_id: i64, name: &str, args: &RawValue) -> Result<Proposal, ToolError> {
+        let t = self.tools.get(name).ok_or_else(|| ToolError::Unknown(name.into()))?;
         match &t.propose {
             Some(p) => p(&self.domain, user_id, args).await,
             None => Ok(Proposal::default()),
@@ -246,10 +207,7 @@ impl Input for UpdateProgressIn {
             v.add("step_id", "required");
         }
         if Status::parse(&self.status).is_none() {
-            v.add(
-                "status",
-                "must be one of not_started, in_progress, completed, blocked, skipped",
-            );
+            v.add("status", "must be one of not_started, in_progress, completed, blocked, skipped");
         }
         if self.note.chars().count() > 300 {
             v.add("note", "at most 300 characters");
@@ -289,10 +247,7 @@ impl Input for ReplanIn {
     fn validate(&mut self) -> AppResult<()> {
         self.reason = self.reason.trim().to_string();
         if self.reason.is_empty() {
-            return Err(AppError::invalid(
-                "reason",
-                "explain why the roadmap is being replanned",
-            ));
+            return Err(AppError::invalid("reason", "explain why the roadmap is being replanned"));
         }
         if self.reason.chars().count() > 200 {
             return Err(AppError::invalid("reason", "at most 200 characters"));
@@ -310,10 +265,7 @@ pub struct ResourcesIn {
 impl Input for ResourcesIn {
     fn validate(&mut self) -> AppResult<()> {
         if self.step_id < 0 {
-            return Err(AppError::invalid(
-                "step_id",
-                "must be a step_id from get_progress, or 0 for the next step",
-            ));
+            return Err(AppError::invalid("step_id", "must be a step_id from get_progress, or 0 for the next step"));
         }
         Ok(())
     }
@@ -337,11 +289,7 @@ pub struct GapItem {
     pub current: String,
     pub target: String,
     pub status: String,
-    #[serde(
-        rename = "implied_prerequisite",
-        default,
-        skip_serializing_if = "std::ops::Not::not"
-    )]
+    #[serde(rename = "implied_prerequisite", default, skip_serializing_if = "std::ops::Not::not")]
     pub implied: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_by: Vec<String>,
@@ -359,19 +307,11 @@ pub struct StepOut {
     pub estimated_hours: i32,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub assignment: String,
-    #[serde(
-        rename = "assignment_brief",
-        default,
-        skip_serializing_if = "String::is_empty"
-    )]
+    #[serde(rename = "assignment_brief", default, skip_serializing_if = "String::is_empty")]
     pub brief: String,
     #[serde(rename = "waiting_for", default, skip_serializing_if = "Vec::is_empty")]
     pub pending: Vec<String>,
-    #[serde(
-        rename = "completion_criteria",
-        default,
-        skip_serializing_if = "String::is_empty"
-    )]
+    #[serde(rename = "completion_criteria", default, skip_serializing_if = "String::is_empty")]
     pub completion: String,
 }
 
@@ -441,11 +381,7 @@ pub fn step_out(p: &Path, st: &Step, detail: bool) -> StepOut {
         target_level: st.target_level.to_string(),
         status: st.status.as_str().into(),
         estimated_hours: st.estimated_hours,
-        pending: p
-            .pending_prereqs(st)
-            .iter()
-            .map(|s| s.skill_name.clone())
-            .collect(),
+        pending: p.pending_prereqs(st).iter().map(|s| s.skill_name.clone()).collect(),
         ..Default::default()
     };
     if detail {
@@ -466,27 +402,14 @@ pub fn path_out(p: &Path, with_steps: bool) -> PathOut {
         total: s.total,
         hours_left: s.hours_total - s.hours_done,
         next: p.next().map(|n| step_out(p, n, true)),
-        steps: if with_steps {
-            p.steps.iter().map(|st| step_out(p, st, false)).collect()
-        } else {
-            vec![]
-        },
+        steps: if with_steps { p.steps.iter().map(|st| step_out(p, st, false)).collect() } else { vec![] },
         ..Default::default()
     }
 }
 
 fn changes_out(s: &Summary) -> Changes {
-    let n = |cs: &[roadmap::Change]| {
-        cs.iter()
-            .map(|c| format!("{} ({})", c.name, c.note))
-            .collect()
-    };
-    Changes {
-        kept: n(&s.kept),
-        added: n(&s.added),
-        dropped: n(&s.dropped),
-        preserved: n(&s.preserved),
-    }
+    let n = |cs: &[roadmap::Change]| cs.iter().map(|c| format!("{} ({})", c.name, c.note)).collect();
+    Changes { kept: n(&s.kept), added: n(&s.added), dropped: n(&s.dropped), preserved: n(&s.preserved) }
 }
 
 fn status_label(s: Status) -> String {
@@ -504,10 +427,7 @@ const SCHEMA_EVAL: &str = r#"{"type":"object","properties":{"step_id":{"type":"i
 async fn analyze_gaps(d: &Domain, uid: i64, _: NoArgs) -> AppResult<GapsOut> {
     let an = match d.roadmaps.analyze(uid).await {
         Err(AppError::NotFound) => {
-            return Err(AppError::invalid(
-                "goal",
-                "the user has not selected a goal yet",
-            ));
+            return Err(AppError::invalid("goal", "the user has not selected a goal yet"));
         }
         r => r?,
     };
@@ -521,33 +441,17 @@ async fn analyze_gaps(d: &Domain, uid: i64, _: NoArgs) -> AppResult<GapsOut> {
             target: it.target.to_string(),
             status: it.status.as_str().into(),
             implied: it.implied,
-            required_by: it
-                .required_by
-                .iter()
-                .filter_map(|id| r.item(*id).map(|o| o.name.clone()))
-                .collect(),
+            required_by: it.required_by.iter().filter_map(|id| r.item(*id).map(|o| o.name.clone())).collect(),
         })
         .collect();
-    Ok(GapsOut {
-        goal: an.goal.title,
-        coverage_pct: r.coverage_pct,
-        met: r.met,
-        partial: r.partial,
-        missing: r.missing,
-        implied: r.implied,
-        gaps,
-    })
+    Ok(GapsOut { goal: an.goal.title, coverage_pct: r.coverage_pct, met: r.met, partial: r.partial, missing: r.missing, implied: r.implied, gaps })
 }
 
 async fn generate_path(d: &Domain, uid: i64, input: GeneratePathIn) -> AppResult<PathOut> {
     match d.roadmaps.active(uid).await {
         Ok(p) => Ok(path_out(&p, true)),
         Err(AppError::NotFound) => {
-            let reason = if input.reason.is_empty() {
-                "generated by mentor".to_string()
-            } else {
-                input.reason
-            };
+            let reason = if input.reason.is_empty() { "generated by mentor".to_string() } else { input.reason };
             Ok(path_out(&d.roadmaps.build(uid, &reason).await?, true))
         }
         Err(e) => Err(e),
@@ -556,10 +460,7 @@ async fn generate_path(d: &Domain, uid: i64, input: GeneratePathIn) -> AppResult
 
 async fn get_progress(d: &Domain, uid: i64, input: GetProgressIn) -> AppResult<PathOut> {
     match d.roadmaps.active(uid).await {
-        Err(AppError::NotFound) => Ok(PathOut {
-            needs_setup: "no roadmap yet; call generate_learning_path".into(),
-            ..Default::default()
-        }),
+        Err(AppError::NotFound) => Ok(PathOut { needs_setup: "no roadmap yet; call generate_learning_path".into(), ..Default::default() }),
         Err(e) => Err(e),
         Ok(p) => {
             let mut out = path_out(&p, input.include_steps);
@@ -569,37 +470,13 @@ async fn get_progress(d: &Domain, uid: i64, input: GetProgressIn) -> AppResult<P
     }
 }
 
-async fn update_progress(
-    d: &Domain,
-    uid: i64,
-    input: UpdateProgressIn,
-) -> AppResult<UpdateProgressOut> {
-    let to = Status::parse(&input.status)
-        .ok_or_else(|| AppError::invalid("status", "unknown status"))?;
+async fn update_progress(d: &Domain, uid: i64, input: UpdateProgressIn) -> AppResult<UpdateProgressOut> {
+    let to = Status::parse(&input.status).ok_or_else(|| AppError::invalid("status", "unknown status"))?;
     if to == Status::Completed && !d.assignments.has_passed(uid, input.step_id).await? {
-        return Err(AppError::conflict(
-            "no passing assignment evaluation for this step; the agent may not mark it complete",
-        ));
+        return Err(AppError::conflict("no passing assignment evaluation for this step; the agent may not mark it complete"));
     }
-    let res = d
-        .roadmaps
-        .transition(
-            uid,
-            TransitionInput {
-                step_id: input.step_id,
-                to,
-                expected: None,
-                origin: "agent".into(),
-                note: input.note,
-            },
-        )
-        .await?;
-    let next = d
-        .roadmaps
-        .active(uid)
-        .await
-        .ok()
-        .and_then(|p| p.next().map(|n| step_out(&p, n, false)));
+    let res = d.roadmaps.transition(uid, TransitionInput { step_id: input.step_id, to, expected: None, origin: "agent".into(), note: input.note }).await?;
+    let next = d.roadmaps.active(uid).await.ok().and_then(|p| p.next().map(|n| step_out(&p, n, false)));
     Ok(UpdateProgressOut {
         step_id: res.step.id,
         title: res.step.title,
@@ -622,21 +499,11 @@ async fn propose_update(d: &Domain, uid: i64, input: UpdateProgressIn) -> AppRes
     if st.status == to {
         return Ok(Proposal::default());
     }
-    Ok(Proposal {
-        needed: true,
-        summary: format!(
-            "Change {:?} from {} to {}",
-            st.title,
-            status_label(st.status),
-            status_label(to)
-        ),
-    })
+    Ok(Proposal { needed: true, summary: format!("Change {:?} from {} to {}", st.title, status_label(st.status), status_label(to)) })
 }
 
 async fn evaluate(d: &Domain, uid: i64, input: EvaluateIn) -> AppResult<Evaluation> {
-    d.assignments
-        .submit(uid, input.step_id, &input.submission)
-        .await
+    d.assignments.submit(uid, input.step_id, &input.submission).await
 }
 
 async fn replan(d: &Domain, uid: i64, input: ReplanIn) -> AppResult<PathOut> {
@@ -648,46 +515,19 @@ async fn replan(d: &Domain, uid: i64, input: ReplanIn) -> AppResult<PathOut> {
 
 async fn propose_replan(d: &Domain, uid: i64, input: ReplanIn) -> AppResult<Proposal> {
     match d.roadmaps.active(uid).await {
-        Err(AppError::NotFound) => Ok(Proposal {
-            needed: true,
-            summary: format!("Create a roadmap ({})", input.reason),
-        }),
+        Err(AppError::NotFound) => Ok(Proposal { needed: true, summary: format!("Create a roadmap ({})", input.reason) }),
         Err(e) => Err(e),
-        Ok(p) => Ok(Proposal {
-            needed: true,
-            summary: format!(
-                "Replan: replace roadmap v{} with a new version ({})",
-                p.version, input.reason
-            ),
-        }),
+        Ok(p) => Ok(Proposal { needed: true, summary: format!("Replan: replace roadmap v{} with a new version ({})", p.version, input.reason) }),
     }
 }
 
 async fn resources(d: &Domain, uid: i64, input: ResourcesIn) -> AppResult<ResourcesOut> {
     let cat = d.library.as_ref().ok_or(AppError::NotFound)?;
     let p = d.roadmaps.active(uid).await?;
-    let st = if input.step_id == 0 {
-        p.next()
-    } else {
-        p.step(input.step_id)
-    }
-    .ok_or(AppError::NotFound)?;
+    let st = if input.step_id == 0 { p.next() } else { p.step(input.step_id) }.ok_or(AppError::NotFound)?;
     let (res, from) = cat.for_skill(&d.graph, st.skill_id);
-    let note = if from.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "no references specific to {}; these are for {from}",
-            st.skill_name
-        )
-    };
-    Ok(ResourcesOut {
-        step_id: st.id,
-        skill: st.skill_name.clone(),
-        resources: res,
-        note,
-        library_url: format!("/library?step={}", st.id),
-    })
+    let note = if from.is_empty() { String::new() } else { format!("no references specific to {}; these are for {from}", st.skill_name) };
+    Ok(ResourcesOut { step_id: st.id, skill: st.skill_name.clone(), resources: res, note, library_url: format!("/library?step={}", st.id) })
 }
 
 /// The mentor's tools over the domain services.
@@ -752,11 +592,7 @@ pub fn tools(d: Domain) -> Registry {
         ));
     }
     let order = list.iter().map(|t| t.spec.name.clone()).collect();
-    Registry {
-        domain: d,
-        tools: list.into_iter().map(|t| (t.spec.name.clone(), t)).collect(),
-        order,
-    }
+    Registry { domain: d, tools: list.into_iter().map(|t| (t.spec.name.clone(), t)).collect(), order }
 }
 
 #[cfg(test)]
@@ -765,22 +601,10 @@ mod tests {
 
     #[test]
     fn decode_is_strict() {
-        let ok: UpdateProgressIn =
-            decode(&raw_json(r#"{"step_id":3,"status":"skipped"}"#)).unwrap();
+        let ok: UpdateProgressIn = decode(&raw_json(r#"{"step_id":3,"status":"skipped"}"#)).unwrap();
         assert_eq!(ok.step_id, 3);
-        for bad in [
-            r#"{"step_id":3,"status":"skipped","user_id":9}"#,
-            r#"{"step_id":"x","status":"skipped"}"#,
-            r#"{"step_id":3,"status":"done"}"#,
-            "{oops",
-        ] {
-            assert!(
-                matches!(
-                    decode::<UpdateProgressIn>(&raw_json(bad)),
-                    Err(ToolError::BadArguments(_))
-                ),
-                "{bad}"
-            );
+        for bad in [r#"{"step_id":3,"status":"skipped","user_id":9}"#, r#"{"step_id":"x","status":"skipped"}"#, r#"{"step_id":3,"status":"done"}"#, "{oops"] {
+            assert!(matches!(decode::<UpdateProgressIn>(&raw_json(bad)), Err(ToolError::BadArguments(_))), "{bad}");
         }
         let empty: GetProgressIn = decode(&raw_json("null")).unwrap();
         assert!(!empty.include_steps);
@@ -789,15 +613,7 @@ mod tests {
 
     #[test]
     fn schemas_are_valid_json() {
-        for s in [
-            SCHEMA_NONE,
-            SCHEMA_REASON,
-            SCHEMA_REPLAN,
-            SCHEMA_PROGRESS,
-            SCHEMA_UPDATE,
-            SCHEMA_RESOURCES,
-            SCHEMA_EVAL,
-        ] {
+        for s in [SCHEMA_NONE, SCHEMA_REASON, SCHEMA_REPLAN, SCHEMA_PROGRESS, SCHEMA_UPDATE, SCHEMA_RESOURCES, SCHEMA_EVAL] {
             let v: serde_json::Value = serde_json::from_str(s).unwrap();
             assert_eq!(v["additionalProperties"], false);
         }

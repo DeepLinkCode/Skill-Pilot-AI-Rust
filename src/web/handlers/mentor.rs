@@ -36,12 +36,7 @@ pub async fn mentor_page(r: Req) -> Response {
 }
 
 fn exchange(text: &str, reply: &Reply) -> maud::Markup {
-    let user = Message {
-        role: "user".into(),
-        content: text.trim().into(),
-        created_at: reply.created_at,
-        ..Default::default()
-    };
+    let user = Message { role: "user".into(), content: text.trim().into(), created_at: reply.created_at, ..Default::default() };
     mviews::chat_exchange(&user, &Message::from_reply(reply))
 }
 
@@ -52,10 +47,7 @@ pub async fn send_mentor(r: Req, body: Bytes) -> Response {
         return crate::web::respond::back(&r.ctx.headers, "/mentor", "");
     }
     let mut res = ok_html(exchange(&text, &reply));
-    res.headers_mut().insert(
-        "hx-trigger",
-        HeaderValue::from_static(r#"{"chatSent":true}"#),
-    );
+    res.headers_mut().insert("hx-trigger", HeaderValue::from_static(r#"{"chatSent":true}"#));
     res
 }
 
@@ -70,32 +62,20 @@ pub async fn stream_mentor(r: Req, body: Bytes) -> Response {
     let path = r.ctx.path.clone();
     tokio::spawn(async move {
         let sink = Arc::new(move |m: String| {
-            let _ = progress_tx.send(
-                Event::default()
-                    .event("progress")
-                    .data(serde_json::to_string(&m).unwrap_or_default()),
-            );
+            let _ = progress_tx.send(Event::default().event("progress").data(serde_json::to_string(&m).unwrap_or_default()));
         });
         let res = with_progress(sink, app.mentor.respond(uid, &text)).await;
         let ev = match res {
-            Ok(reply) => Event::default().event("done").data(
-                serde_json::to_string(&exchange(&text, &reply).into_string()).unwrap_or_default(),
-            ),
-            Err(e) => Event::default()
-                .event("error")
-                .data(serde_json::to_string(&status_for(&e, &path).1).unwrap_or_default()),
+            Ok(reply) => Event::default().event("done").data(serde_json::to_string(&exchange(&text, &reply).into_string()).unwrap_or_default()),
+            Err(e) => Event::default().event("error").data(serde_json::to_string(&status_for(&e, &path).1).unwrap_or_default()),
         };
         let _ = tx.send(ev);
     });
     let stream = UnboundedReceiverStream::new(rx).map(Ok::<_, Infallible>);
-    let mut res = Sse::new(stream)
-        .keep_alive(KeepAlive::default())
-        .into_response();
+    let mut res = Sse::new(stream).keep_alive(KeepAlive::default()).into_response();
     // Ask nginx not to buffer the stream.
-    res.headers_mut()
-        .insert("x-accel-buffering", HeaderValue::from_static("no"));
-    res.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res.headers_mut().insert("x-accel-buffering", HeaderValue::from_static("no"));
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res
 }
 
@@ -160,12 +140,7 @@ pub async fn library_page(r: Req) -> Response {
         for st in &p.steps {
             let (resources, from_category) = a.library.catalog().for_skill(&a.graph, st.skill_id);
             let has_guide = a.library.cached(r.uid, st).await.ok().flatten().is_some();
-            items.push(mviews::LibraryItem {
-                step: st.clone(),
-                resources,
-                from_category,
-                has_guide,
-            });
+            items.push(mviews::LibraryItem { step: st.clone(), resources, from_category, has_guide });
         }
     }
     let selected = items.iter().position(|i| i.step.id == want);
@@ -173,32 +148,16 @@ pub async fn library_page(r: Req) -> Response {
         Some(i) => a.library.cached(r.uid, &items[i].step).await.ok().flatten(),
         None => None,
     };
-    ok_html(mviews::library(
-        &c,
-        path.as_ref(),
-        &items,
-        selected,
-        guide.as_ref(),
-    ))
+    ok_html(mviews::library(&c, path.as_ref(), &items, selected, guide.as_ref()))
 }
 
 /// Writes the study guide for a milestone (LLM, or the labelled fallback).
 pub async fn generate_guide(r: Req, UrlPath(id): UrlPath<String>, body: Bytes) -> Response {
     let id = tri!(r, path_id(&id));
     let refresh = form(&body).get("refresh") == "true";
-    let g = tri!(
-        r,
-        r.app()
-            .library
-            .generate(r.uid, id, &r.app().roadmaps, refresh)
-            .await
-    );
+    let g = tri!(r, r.app().library.generate(r.uid, id, &r.app().roadmaps, refresh).await);
     if !r.htmx() {
-        return crate::web::respond::back(
-            &r.ctx.headers,
-            &format!("/library?step={id}"),
-            "Study guide ready",
-        );
+        return crate::web::respond::back(&r.ctx.headers, &format!("/library?step={id}"), "Study guide ready");
     }
     let p = tri!(r, r.app().roadmaps.active(r.uid).await);
     let Some(st) = p.step(id) else {

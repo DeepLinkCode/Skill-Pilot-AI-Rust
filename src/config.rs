@@ -90,9 +90,7 @@ impl Config {
     }
 
     pub fn origin_allowed(&self, origin: &str) -> bool {
-        self.allowed_origins
-            .iter()
-            .any(|o| o.eq_ignore_ascii_case(origin))
+        self.allowed_origins.iter().any(|o| o.eq_ignore_ascii_case(origin))
     }
 
     /// Reads the process environment.
@@ -102,11 +100,7 @@ impl Config {
 
     /// Reads configuration through `get` (tests pass a map).
     pub fn load(get: impl Fn(&str) -> Option<String>) -> Result<Config, Vec<String>> {
-        let v = |k: &str| {
-            get(k)
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        };
+        let v = |k: &str| get(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
         let or = |k: &str, d: &str| v(k).unwrap_or_else(|| d.to_string());
         let mut errs: Vec<String> = Vec::new();
         let int = |k: &str, d: i64, lo: i64, hi: i64, errs: &mut Vec<String>| -> i64 {
@@ -147,12 +141,11 @@ impl Config {
         };
         match llm.provider.as_str() {
             "none" => {}
-            "openai-compatible" if llm.base_url.is_empty() || llm.model.is_empty() => errs
-                .push("LLM_PROVIDER=openai-compatible requires LLM_BASE_URL and LLM_MODEL".into()),
+            "openai-compatible" if llm.base_url.is_empty() || llm.model.is_empty() => {
+                errs.push("LLM_PROVIDER=openai-compatible requires LLM_BASE_URL and LLM_MODEL".into())
+            }
             "openai-compatible" => {}
-            other => errs.push(format!(
-                "unsupported LLM_PROVIDER {other:?} (use \"openai-compatible\" or \"none\")"
-            )),
+            other => errs.push(format!("unsupported LLM_PROVIDER {other:?} (use \"openai-compatible\" or \"none\")")),
         }
 
         let (session_secret, ephemeral_secret) = match v("SESSION_SECRET") {
@@ -202,30 +195,17 @@ impl Config {
         }
         let mut trusted_proxies = Vec::new();
         for p in split_list(&or("TRUSTED_PROXIES", "")) {
-            match p
-                .parse::<IpNet>()
-                .or_else(|_| p.parse::<std::net::IpAddr>().map(IpNet::from))
-            {
+            match p.parse::<IpNet>().or_else(|_| p.parse::<std::net::IpAddr>().map(IpNet::from)) {
                 Ok(n) => trusted_proxies.push(n.trunc()),
                 Err(_) => errs.push(format!("TRUSTED_PROXIES {p:?}: not an IP or CIDR")),
             }
         }
 
         // Auth.
-        let domain = or("AUTH0_DOMAIN", "")
-            .trim_start_matches("https://")
-            .trim_end_matches('/')
-            .to_string();
-        let scopes: Vec<String> = or("AUTH0_SCOPES", "openid profile email")
-            .split_whitespace()
-            .map(str::to_string)
-            .collect();
+        let domain = or("AUTH0_DOMAIN", "").trim_start_matches("https://").trim_end_matches('/').to_string();
+        let scopes: Vec<String> = or("AUTH0_SCOPES", "openid profile email").split_whitespace().map(str::to_string).collect();
         let mut auth = AuthConfig {
-            mode: if domain.is_empty() {
-                AuthMode::Local
-            } else {
-                AuthMode::Auth0
-            },
+            mode: if domain.is_empty() { AuthMode::Local } else { AuthMode::Auth0 },
             client_id: or("AUTH0_CLIENT_ID", ""),
             client_secret: or("AUTH0_CLIENT_SECRET", ""),
             domain,
@@ -235,17 +215,11 @@ impl Config {
         };
         if auth.mode == AuthMode::Local {
             if prod {
-                errs.push(
-                    "AUTH0_DOMAIN is required in production (local sign-in is development-only)"
-                        .into(),
-                );
+                errs.push("AUTH0_DOMAIN is required in production (local sign-in is development-only)".into());
             }
         } else {
             if auth.client_id.is_empty() || auth.client_secret.is_empty() {
-                errs.push(
-                    "AUTH0_CLIENT_ID and AUTH0_CLIENT_SECRET are required when AUTH0_DOMAIN is set"
-                        .into(),
-                );
+                errs.push("AUTH0_CLIENT_ID and AUTH0_CLIENT_SECRET are required when AUTH0_DOMAIN is set".into());
             }
             if !auth.scopes.iter().any(|s| s == "openid") {
                 errs.push("AUTH0_SCOPES must include openid".into());
@@ -253,16 +227,10 @@ impl Config {
             if let Some(cb) = v("AUTH0_CALLBACK_URL") {
                 match Url::parse(&cb) {
                     Ok(u) if u.host().is_some() && u.path() != "/" && !u.path().is_empty() => {
-                        if allowed_origins
-                            .iter()
-                            .any(|o| o.eq_ignore_ascii_case(&origin_of(&u)))
-                        {
+                        if allowed_origins.iter().any(|o| o.eq_ignore_ascii_case(&origin_of(&u))) {
                             auth.callback_path = u.path().to_string();
                         } else {
-                            errs.push(
-                                "AUTH0_CALLBACK_URL must be on APP_BASE_URL or APP_ALLOWED_ORIGINS"
-                                    .into(),
-                            );
+                            errs.push("AUTH0_CALLBACK_URL must be on APP_BASE_URL or APP_ALLOWED_ORIGINS".into());
                         }
                     }
                     _ => errs.push("AUTH0_CALLBACK_URL must be an absolute URL with a path".into()),
@@ -270,17 +238,8 @@ impl Config {
             }
             if let Some(lo) = v("AUTH0_LOGOUT_URL") {
                 match Url::parse(&lo) {
-                    Ok(u)
-                        if u.host().is_some()
-                            && allowed_origins
-                                .iter()
-                                .any(|o| o.eq_ignore_ascii_case(&origin_of(&u))) =>
-                    {
-                        auth.logout_url = u.to_string()
-                    }
-                    _ => errs.push(
-                        "AUTH0_LOGOUT_URL must be an absolute URL on an allowed origin".into(),
-                    ),
+                    Ok(u) if u.host().is_some() && allowed_origins.iter().any(|o| o.eq_ignore_ascii_case(&origin_of(&u))) => auth.logout_url = u.to_string(),
+                    _ => errs.push("AUTH0_LOGOUT_URL must be an absolute URL on an allowed origin".into()),
                 }
             }
         }
@@ -333,24 +292,12 @@ impl Config {
         if !["debug", "info", "warn", "error"].contains(&log_level.as_str()) {
             errs.push("LOG_LEVEL must be debug, info, warn or error".into());
         }
-        let lower = |k: &str| {
-            split_list(&or(k, ""))
-                .into_iter()
-                .map(|s| s.to_lowercase())
-                .collect::<Vec<_>>()
-        };
-        let demo_accounts = if v("DEMO_ACCOUNTS").is_some() {
-            lower("DEMO_ACCOUNTS")
-        } else {
-            lower("DEMO_ACCOUNT_EMAILS")
-        };
+        let lower = |k: &str| split_list(&or(k, "")).into_iter().map(|s| s.to_lowercase()).collect::<Vec<_>>();
+        let demo_accounts = if v("DEMO_ACCOUNTS").is_some() { lower("DEMO_ACCOUNTS") } else { lower("DEMO_ACCOUNT_EMAILS") };
 
         let cfg = Config {
             http_addr: or("HTTP_ADDR", ":8080"),
-            database_url: or(
-                "DATABASE_URL",
-                "postgres://skillpilot:skillpilot@localhost:5433/skillpilot?sslmode=disable",
-            ),
+            database_url: or("DATABASE_URL", "postgres://skillpilot:skillpilot@localhost:5433/skillpilot?sslmode=disable"),
             env,
             session_secret,
             ephemeral_secret,
@@ -373,28 +320,16 @@ impl Config {
 
     /// Socket address to bind (":8080" means all interfaces).
     pub fn bind_addr(&self) -> String {
-        if self.http_addr.starts_with(':') {
-            format!("0.0.0.0{}", self.http_addr)
-        } else {
-            self.http_addr.clone()
-        }
+        if self.http_addr.starts_with(':') { format!("0.0.0.0{}", self.http_addr) } else { self.http_addr.clone() }
     }
 }
 
 fn split_list(v: &str) -> Vec<String> {
-    v.split([',', ' ', '\t', '\n'])
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .collect()
+    v.split([',', ' ', '\t', '\n']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
 }
 
 fn origin_of(u: &Url) -> String {
-    let mut o = format!(
-        "{}://{}",
-        u.scheme(),
-        u.host_str().unwrap_or("").to_lowercase()
-    );
+    let mut o = format!("{}://{}", u.scheme(), u.host_str().unwrap_or("").to_lowercase());
     if let Some(p) = u.port() {
         o.push_str(&format!(":{p}"));
     }
@@ -402,16 +337,11 @@ fn origin_of(u: &Url) -> String {
 }
 
 fn parse_origin(raw: &str) -> Result<String, &'static str> {
-    let u = Url::parse(raw.trim().trim_end_matches('/'))
-        .map_err(|_| "must be an absolute http(s) origin such as https://example.com")?;
+    let u = Url::parse(raw.trim().trim_end_matches('/')).map_err(|_| "must be an absolute http(s) origin such as https://example.com")?;
     if !matches!(u.scheme(), "http" | "https") || u.host().is_none() {
         return Err("must be an absolute http(s) origin such as https://example.com");
     }
-    if (u.path() != "/" && !u.path().is_empty())
-        || u.query().is_some()
-        || u.fragment().is_some()
-        || !u.username().is_empty()
-    {
+    if (u.path() != "/" && !u.path().is_empty()) || u.query().is_some() || u.fragment().is_some() || !u.username().is_empty() {
         return Err("must be an origin without path, query or credentials");
     }
     Ok(origin_of(&u))
@@ -420,14 +350,7 @@ fn parse_origin(raw: &str) -> Result<String, &'static str> {
 fn is_loopback_origin(o: &str) -> bool {
     Url::parse(o)
         .ok()
-        .and_then(|u| {
-            u.host_str().map(|h| {
-                h == "localhost"
-                    || h.parse::<std::net::IpAddr>()
-                        .map(|a| a.is_loopback())
-                        .unwrap_or(false)
-            })
-        })
+        .and_then(|u| u.host_str().map(|h| h == "localhost" || h.parse::<std::net::IpAddr>().map(|a| a.is_loopback()).unwrap_or(false)))
         .unwrap_or(false)
 }
 
@@ -442,10 +365,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn load(pairs: &[(&str, &str)]) -> Result<Config, Vec<String>> {
-        let m: HashMap<String, String> = pairs
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
+        let m: HashMap<String, String> = pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         Config::load(|k| m.get(k).cloned())
     }
 
@@ -461,22 +381,9 @@ mod tests {
 
     #[test]
     fn production_rejects_insecure_settings() {
-        let errs = load(&[
-            ("APP_ENV", "production"),
-            ("APP_BASE_URL", "http://x.example"),
-            ("AUTH0_COOKIE_SECURE", "false"),
-        ])
-        .unwrap_err();
-        for want in [
-            "SESSION_SECRET is required",
-            "must use https",
-            "AUTH0_DOMAIN is required",
-            "Secure in production",
-        ] {
-            assert!(
-                errs.iter().any(|e| e.contains(want)),
-                "missing {want}: {errs:?}"
-            );
+        let errs = load(&[("APP_ENV", "production"), ("APP_BASE_URL", "http://x.example"), ("AUTH0_COOKIE_SECURE", "false")]).unwrap_err();
+        for want in ["SESSION_SECRET is required", "must use https", "AUTH0_DOMAIN is required", "Secure in production"] {
+            assert!(errs.iter().any(|e| e.contains(want)), "missing {want}: {errs:?}");
         }
     }
 
@@ -499,10 +406,7 @@ mod tests {
             ("ADMIN_ACCOUNTS", "Admin@Example.com"),
         ])
         .unwrap();
-        assert_eq!(
-            c.allowed_origins,
-            ["https://skill.example", "http://localhost:8080"]
-        );
+        assert_eq!(c.allowed_origins, ["https://skill.example", "http://localhost:8080"]);
         assert_eq!(c.trusted_proxies.len(), 2);
         assert_eq!(c.auth.issuer_url(), "https://tenant.auth0.com/");
         assert_eq!(c.auth.callback_path, "/auth/cb");
@@ -514,13 +418,8 @@ mod tests {
 
     #[test]
     fn rejects_bad_values() {
-        let errs = load(&[
-            ("LLM_PROVIDER", "magic"),
-            ("AGENT_MAX_TOOL_CALLS", "99"),
-            ("AUTH0_COOKIE_HTTP_ONLY", "false"),
-            ("APP_BASE_URL", "http://x/path"),
-        ])
-        .unwrap_err();
+        let errs = load(&[("LLM_PROVIDER", "magic"), ("AGENT_MAX_TOOL_CALLS", "99"), ("AUTH0_COOKIE_HTTP_ONLY", "false"), ("APP_BASE_URL", "http://x/path")])
+            .unwrap_err();
         assert_eq!(errs.len(), 4, "{errs:?}");
     }
 }

@@ -37,40 +37,23 @@ pub async fn set_failure_mode(r: Req, body: Bytes) -> Response {
     let f = form(&body);
     let raw = f.get("mode");
     let mode = if raw.is_empty() {
-        if f.get("on") == "true" {
-            FailureMode::Unavailable
-        } else {
-            FailureMode::None
-        }
+        if f.get("on") == "true" { FailureMode::Unavailable } else { FailureMode::None }
     } else {
         match FailureMode::parse(raw) {
             Some(m) => m,
             None => return r.fail(AppError::invalid("mode", "unknown failure mode")),
         }
     };
-    tri!(
-        r,
-        r.app()
-            .profiles
-            .set_failure_mode(r.uid, mode.as_str())
-            .await
-    );
+    tri!(r, r.app().profiles.set_failure_mode(r.uid, mode.as_str()).await);
     let msg = if mode == FailureMode::None {
         "LLM failure simulation off".to_string()
     } else {
-        format!(
-            "Simulating: {} — mentor and evaluator will fall back",
-            mode.label()
-        )
+        format!("Simulating: {} — mentor and evaluator will fall back", mode.label())
     };
     if !r.htmx() {
         return crate::web::respond::back(&r.ctx.headers, "/settings", &msg);
     }
-    r.after(
-        "/settings",
-        &msg,
-        ok_html(tri!(r, settings_markup(&r).await)),
-    )
+    r.after("/settings", &msg, ok_html(tri!(r, settings_markup(&r).await)))
 }
 
 /// Everyone in local development; otherwise identities in ADMIN_ACCOUNTS.
@@ -79,33 +62,18 @@ async fn is_admin(r: &Req) -> bool {
     if a.config.auth.mode != AuthMode::Auth0 {
         return true;
     }
-    a.auth
-        .identity_of(r.uid)
-        .await
-        .map(|id| match_account(&a.config.admin_accounts, &id))
-        .unwrap_or(false)
+    a.auth.identity_of(r.uid).await.map(|id| match_account(&a.config.admin_accounts, &id)).unwrap_or(false)
 }
 
 async fn require_admin(r: &Req) -> Result<(), AppError> {
-    if is_admin(r).await {
-        Ok(())
-    } else {
-        Err(AppError::conflict(
-            "only administrators can change the AI provider",
-        ))
-    }
+    if is_admin(r).await { Ok(()) } else { Err(AppError::conflict("only administrators can change the AI provider")) }
 }
 
 async fn ai_markup(r: &Req) -> Result<maud::Markup, AppError> {
     let a = r.app();
     let c = r.chrome("AI providers", "settings").await?;
     let env = a.config_summary();
-    let get = |k: &str| {
-        env.iter()
-            .find(|(n, _)| *n == k)
-            .map(|(_, v)| v.clone())
-            .unwrap_or_default()
-    };
+    let get = |k: &str| env.iter().find(|(n, _)| *n == k).map(|(_, v)| v.clone()).unwrap_or_default();
     let d = mviews::AiSettingsData {
         admin: is_admin(r).await,
         stored: a.ai.configured().await,
@@ -172,19 +140,11 @@ pub async fn ai_models(r: Req, UrlPath(id): UrlPath<String>) -> Response {
     tri!(r, require_admin(&r).await);
     let id = tri!(r, path_id(&id));
     match r.app().ai.models(id).await {
-        Ok(m) => r.after(
-            "/settings/ai",
-            &format!("{} models found", m.len()),
-            ok_html(mviews::model_list(id, &m, "")),
-        ),
+        Ok(m) => r.after("/settings/ai", &format!("{} models found", m.len()), ok_html(mviews::model_list(id, &m, ""))),
         Err(ModelsError::App(e)) => r.fail(e),
         Err(ModelsError::Llm(e)) => {
             let msg = llm::user_message(Some(e.kind));
-            r.after(
-                "/settings/ai",
-                &format!("Could not fetch models: {msg}"),
-                ok_html(mviews::model_list(id, &[], msg)),
-            )
+            r.after("/settings/ai", &format!("Could not fetch models: {msg}"), ok_html(mviews::model_list(id, &[], msg)))
         }
     }
 }
@@ -202,24 +162,10 @@ pub async fn test_ai_model(r: Req, body: Bytes) -> Response {
     let took = format!("{}ms", start.elapsed().as_millis());
     match res {
         Ok((resp, _)) => {
-            let shown = if resp.model.is_empty() {
-                model.clone()
-            } else {
-                resp.model.clone()
-            };
-            ok_html(mviews::test_panel(
-                &shown,
-                &took,
-                &super::truncate(&resp.content, 120),
-                "",
-            ))
+            let shown = if resp.model.is_empty() { model.clone() } else { resp.model.clone() };
+            ok_html(mviews::test_panel(&shown, &took, &super::truncate(&resp.content, 120), ""))
         }
         Err(ModelsError::App(e)) => r.fail(e),
-        Err(ModelsError::Llm(e)) => ok_html(mviews::test_panel(
-            &model,
-            &took,
-            "",
-            &format!("{} ({})", llm::user_message(Some(e.kind)), e.kind.as_str()),
-        )),
+        Err(ModelsError::Llm(e)) => ok_html(mviews::test_panel(&model, &took, "", &format!("{} ({})", llm::user_message(Some(e.kind)), e.kind.as_str()))),
     }
 }

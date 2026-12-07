@@ -13,10 +13,7 @@ use crate::roadmap::Status;
 pub static ASSET_VERSION: OnceLock<String> = OnceLock::new();
 
 pub fn asset(path: &str) -> String {
-    format!(
-        "{path}?v={}",
-        ASSET_VERSION.get().map(String::as_str).unwrap_or("dev")
-    )
+    format!("{path}?v={}", ASSET_VERSION.get().map(String::as_str).unwrap_or("dev"))
 }
 
 /// Data every authenticated page needs.
@@ -42,11 +39,7 @@ pub struct AiStatus {
 }
 
 pub fn theme_attr(t: &str) -> &str {
-    if crate::profile::valid_theme(t) {
-        t
-    } else {
-        "system"
-    }
+    if crate::profile::valid_theme(t) { t } else { "system" }
 }
 
 fn color_scheme(t: &str) -> &'static str {
@@ -224,25 +217,12 @@ pub fn md(s: &str) -> Markup {
 }
 
 pub fn initials(name: &str) -> String {
-    let out: String = name
-        .split_whitespace()
-        .filter_map(|w| w.chars().next())
-        .filter(|c| c.is_ascii_alphabetic())
-        .take(2)
-        .collect();
-    if out.is_empty() {
-        "?".into()
-    } else {
-        out.to_uppercase()
-    }
+    let out: String = name.split_whitespace().filter_map(|w| w.chars().next()).filter(|c| c.is_ascii_alphabetic()).take(2).collect();
+    if out.is_empty() { "?".into() } else { out.to_uppercase() }
 }
 
 pub fn years(y: f64) -> String {
-    if y.fract() == 0.0 {
-        format!("{}", y as i64)
-    } else {
-        format!("{y:.1}")
-    }
+    if y.fract() == 0.0 { format!("{}", y as i64) } else { format!("{y:.1}") }
 }
 
 pub fn when(t: Option<DateTime<Utc>>) -> String {
@@ -290,21 +270,11 @@ pub fn action_label(from: Status, to: Status) -> &'static str {
 }
 
 pub fn summary_count(s: &crate::roadmap::Summary) -> String {
-    format!(
-        "{} kept · {} added · {} dropped · {} preserved",
-        s.kept.len(),
-        s.added.len(),
-        s.dropped.len(),
-        s.preserved.len()
-    )
+    format!("{} kept · {} added · {} dropped · {} preserved", s.kept.len(), s.added.len(), s.dropped.len(), s.preserved.len())
 }
 
 pub fn truncate(s: &str, n: usize) -> String {
-    if s.chars().count() > n {
-        s.chars().take(n).collect::<String>() + "…"
-    } else {
-        s.into()
-    }
+    if s.chars().count() > n { s.chars().take(n).collect::<String>() + "…" } else { s.into() }
 }
 
 /// Largest explicit gaps first, keeping learning order for ties.
@@ -316,20 +286,11 @@ pub fn top_gaps(r: &gaps::GapResult, n: usize) -> Vec<&gaps::Item> {
 }
 
 pub fn host_of(raw: &str) -> String {
-    url::Url::parse(raw)
-        .ok()
-        .and_then(|u| {
-            u.host_str()
-                .map(|h| h.trim_start_matches("www.").to_string())
-        })
-        .unwrap_or_default()
+    url::Url::parse(raw).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default()
 }
 
 pub fn pretty_json(raw: &str) -> String {
-    let s = serde_json::from_str::<serde_json::Value>(raw)
-        .ok()
-        .and_then(|v| serde_json::to_string_pretty(&v).ok())
-        .unwrap_or_else(|| raw.into());
+    let s = serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v| serde_json::to_string_pretty(&v).ok()).unwrap_or_else(|| raw.into());
     if s.len() > 2500 {
         let mut end = 2500;
         while !s.is_char_boundary(end) {
@@ -449,11 +410,7 @@ mod tests {
 
     #[test]
     fn layout_has_no_inline_script_or_style() {
-        let c = Chrome {
-            title: "T".into(),
-            active: "overview",
-            ..Default::default()
-        };
+        let c = Chrome { title: "T".into(), active: "overview", ..Default::default() };
         let h = layout(&c, html! { p { "<script>alert(1)</script>" } }).into_string();
         assert!(!h.contains("<script>alert"));
         assert!(!h.contains("style="));

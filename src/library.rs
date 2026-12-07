@@ -18,14 +18,7 @@ use crate::llm::{self, Kind, LlmError, Message, Request, Role};
 use crate::roadmap::{self, Step};
 use crate::skills::Graph;
 
-pub const KINDS: [&str; 6] = [
-    "docs",
-    "tutorial",
-    "course",
-    "practice",
-    "reference",
-    "article",
-];
+pub const KINDS: [&str; 6] = ["docs", "tutorial", "course", "practice", "reference", "article"];
 pub const SOURCE_LLM: &str = "llm";
 pub const SOURCE_CURATED: &str = "curated";
 
@@ -65,12 +58,7 @@ impl Catalog {
             };
             for r in list {
                 let ok_url = url::Url::parse(&r.url)
-                    .map(|u| {
-                        u.scheme() == "https"
-                            && u.host().is_some()
-                            && u.username().is_empty()
-                            && u.password().is_none()
-                    })
+                    .map(|u| u.scheme() == "https" && u.host().is_some() && u.username().is_empty() && u.password().is_none())
                     .unwrap_or(false);
                 if r.title.trim().is_empty() {
                     problems.push(format!("{name}: empty title"));
@@ -134,10 +122,7 @@ pub struct Guide {
 
 /// Identifies a guide by what it is about, so a replan that keeps the milestone keeps its guide.
 fn cache_key(st: &Step) -> String {
-    let s = format!(
-        "v1|{}|{}|{}|{}|{}",
-        st.skill_id, st.from_level.0, st.target_level.0, st.assignment.title, st.assignment.brief
-    );
+    let s = format!("v1|{}|{}|{}|{}|{}", st.skill_id, st.from_level.0, st.target_level.0, st.assignment.title, st.assignment.brief);
     hex::encode(Sha256::digest(s.as_bytes()))
 }
 
@@ -153,19 +138,11 @@ static CITE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(\d{1,2})\]").exp
 
 fn clip(s: &str, n: usize) -> String {
     let s = s.trim();
-    if s.chars().count() > n {
-        s.chars().take(n - 1).collect::<String>() + "…"
-    } else {
-        s.to_string()
-    }
+    if s.chars().count() > n { s.chars().take(n - 1).collect::<String>() + "…" } else { s.to_string() }
 }
 
 fn clean(xs: Vec<String>, n: usize) -> Vec<String> {
-    xs.into_iter()
-        .map(|x| clip(&x, 200))
-        .filter(|x| !x.is_empty())
-        .take(n)
-        .collect()
+    xs.into_iter().map(|x| clip(&x, 200)).filter(|x| !x.is_empty()).take(n).collect()
 }
 
 /// Validates a model's guide. Unknown fields are ignored, empty sections rejected, and citations
@@ -186,16 +163,11 @@ pub fn parse_llm_guide(raw: &str, res: &[Resource]) -> Result<Guide, String> {
         #[serde(default)]
         references: Vec<i64>,
     }
-    let w: W = serde_json::from_str(strip_fence(raw))
-        .map_err(|e| format!("guide is not valid JSON: {e}"))?;
+    let w: W = serde_json::from_str(strip_fence(raw)).map_err(|e| format!("guide is not valid JSON: {e}"))?;
     let cite = |s: String| -> String {
         CITE.replace_all(&s, |c: &regex::Captures| {
             let n: usize = c[1].parse().unwrap_or(0);
-            if (1..=res.len()).contains(&n) {
-                format!("({})", res[n - 1].title)
-            } else {
-                String::new()
-            }
+            if (1..=res.len()).contains(&n) { format!("({})", res[n - 1].title) } else { String::new() }
         })
         .into_owned()
     };
@@ -228,10 +200,7 @@ pub fn fallback(st: &Step, res: &[Resource]) -> Guide {
     let mut g = Guide {
         source: SOURCE_CURATED.into(),
         resources: res.to_vec(),
-        overview: format!(
-            "Take {} from {} to {} (about {} hours). {}",
-            st.skill_name, st.from_level, st.target_level, st.estimated_hours, st.description
-        ),
+        overview: format!("Take {} from {} to {} (about {} hours). {}", st.skill_name, st.from_level, st.target_level, st.estimated_hours, st.description),
         concepts: st.objectives.clone(),
         ..Default::default()
     };
@@ -249,19 +218,10 @@ pub fn fallback(st: &Step, res: &[Resource]) -> Guide {
         }
     }
     if !st.assignment.title.is_empty() {
-        g.plan.push(format!(
-            "Build the milestone assignment: {}.",
-            st.assignment.title
-        ));
+        g.plan.push(format!("Build the milestone assignment: {}.", st.assignment.title));
         g.practice = st.assignment.brief.clone();
     }
-    g.pitfalls = st
-        .assignment
-        .rubric
-        .iter()
-        .take(4)
-        .map(|c| format!("Reviewers check: {}", c.description))
-        .collect();
+    g.pitfalls = st.assignment.rubric.iter().take(4).map(|c| format!("Reviewers check: {}", c.description)).collect();
     g
 }
 
@@ -275,20 +235,8 @@ pub struct Guides {
 }
 
 impl Guides {
-    pub fn new(
-        pool: PgPool,
-        catalog: Arc<Catalog>,
-        graph: Arc<Graph>,
-        provider: ProviderFor,
-        timeout: Duration,
-    ) -> Self {
-        Self {
-            pool,
-            catalog,
-            graph,
-            provider,
-            timeout,
-        }
+    pub fn new(pool: PgPool, catalog: Arc<Catalog>, graph: Arc<Graph>, provider: ProviderFor, timeout: Duration) -> Self {
+        Self { pool, catalog, graph, provider, timeout }
     }
 
     pub fn catalog(&self) -> &Arc<Catalog> {
@@ -297,13 +245,11 @@ impl Guides {
 
     /// The stored guide for a step, if any.
     pub async fn cached(&self, user_id: i64, st: &Step) -> AppResult<Option<Guide>> {
-        let r = sqlx::query(
-            "SELECT guide, created_at FROM study_guides WHERE user_id = $1 AND cache_key = $2",
-        )
-        .bind(user_id)
-        .bind(cache_key(st))
-        .fetch_optional(&self.pool)
-        .await?;
+        let r = sqlx::query("SELECT guide, created_at FROM study_guides WHERE user_id = $1 AND cache_key = $2")
+            .bind(user_id)
+            .bind(cache_key(st))
+            .fetch_optional(&self.pool)
+            .await?;
         Ok(r.map(|r| {
             let Json(mut g): Json<Guide> = r.get(0);
             g.created_at = Some(r.get(1));
@@ -312,13 +258,7 @@ impl Guides {
     }
 
     /// Writes (or rewrites, when `refresh`) the guide for a step of the active roadmap.
-    pub async fn generate(
-        &self,
-        user_id: i64,
-        step_id: i64,
-        roadmaps: &roadmap::Service,
-        refresh: bool,
-    ) -> AppResult<Guide> {
+    pub async fn generate(&self, user_id: i64, step_id: i64, roadmaps: &roadmap::Service, refresh: bool) -> AppResult<Guide> {
         let p = roadmaps.active(user_id).await?;
         let st = p.step(step_id).ok_or(AppError::NotFound)?.clone();
         if !refresh {
@@ -330,16 +270,9 @@ impl Guides {
         let mut g = match self.with_llm(user_id, &st, &res).await {
             Ok(g) => g,
             Err(e) => {
-                tracing::warn!(
-                    user = user_id,
-                    kind = e.kind.as_str(),
-                    "library: guide fell back"
-                );
+                tracing::warn!(user = user_id, kind = e.kind.as_str(), "library: guide fell back");
                 let mut g = fallback(&st, &res);
-                g.notice = format!(
-                    "{} This guide was assembled by SkillPilot from the curated references (no AI).",
-                    llm::user_message(Some(e.kind))
-                );
+                g.notice = format!("{} This guide was assembled by SkillPilot from the curated references (no AI).", llm::user_message(Some(e.kind)));
                 g
             }
         };
@@ -363,11 +296,7 @@ impl Guides {
         if p.disabled() {
             return Err(LlmError::new(Kind::Disabled, "no provider configured"));
         }
-        let refs: String = res
-            .iter()
-            .enumerate()
-            .map(|(i, r)| format!("[{}] {} ({}): {}\n", i + 1, r.title, r.kind, r.note))
-            .collect();
+        let refs: String = res.iter().enumerate().map(|(i, r)| format!("[{}] {} ({}): {}\n", i + 1, r.title, r.kind, r.note)).collect();
         let user = format!(
             "Skill: {}, from {} to {}, about {} hours.\nMilestone: {}\n{}\nObjectives:\n- {}\nAssignment: {}. {}\nReferences:\n{}",
             st.skill_name,
@@ -382,26 +311,16 @@ impl Guides {
             refs
         );
         let req = Request {
-            messages: vec![
-                Message::new(Role::System, GUIDE_PROMPT),
-                Message::new(Role::User, user),
-            ],
+            messages: vec![Message::new(Role::System, GUIDE_PROMPT), Message::new(Role::User, user)],
             json: true,
             temperature: 0.3,
             // Thinking models spend part of the budget before the JSON.
             max_tokens: 4000,
             ..Default::default()
         };
-        let resp = tokio::time::timeout(self.timeout, p.generate(req))
-            .await
-            .map_err(|_| LlmError::new(Kind::Timeout, "guide timed out"))??;
-        let mut g = parse_llm_guide(&resp.content, res)
-            .map_err(|e| LlmError::new(Kind::InvalidOutput, e))?;
-        let m = if resp.model.is_empty() {
-            p.name()
-        } else {
-            resp.model
-        };
+        let resp = tokio::time::timeout(self.timeout, p.generate(req)).await.map_err(|_| LlmError::new(Kind::Timeout, "guide timed out"))??;
+        let mut g = parse_llm_guide(&resp.content, res).map_err(|e| LlmError::new(Kind::InvalidOutput, e))?;
+        let m = if resp.model.is_empty() { p.name() } else { resp.model };
         g.model = m.trim_start_matches("openai-compatible/").to_string();
         Ok(g)
     }
@@ -412,11 +331,7 @@ mod tests {
     use super::*;
 
     fn graph() -> Graph {
-        crate::skills::parse(
-            include_str!("../skills.json"),
-            include_str!("../seeds/taxonomy.json"),
-        )
-        .unwrap()
+        crate::skills::parse(include_str!("../skills.json"), include_str!("../seeds/taxonomy.json")).unwrap()
     }
 
     #[test]
@@ -439,13 +354,9 @@ mod tests {
 
     #[test]
     fn guide_citations_only_resolve_to_curated_links() {
-        let res = vec![Resource {
-            title: "Tour".into(),
-            url: "https://go.dev/tour".into(),
-            kind: "tutorial".into(),
-            note: String::new(),
-        }];
-        let g = parse_llm_guide(r#"{"overview":"o [1] [7]","concepts":["c"],"plan":["read [1]"],"pitfalls":[],"practice":"p","references":[1,9,1]}"#, &res).unwrap();
+        let res = vec![Resource { title: "Tour".into(), url: "https://go.dev/tour".into(), kind: "tutorial".into(), note: String::new() }];
+        let g = parse_llm_guide(r#"{"overview":"o [1] [7]","concepts":["c"],"plan":["read [1]"],"pitfalls":[],"practice":"p","references":[1,9,1]}"#, &res)
+            .unwrap();
         assert_eq!(g.overview, "o (Tour) ");
         assert_eq!(g.plan, ["read (Tour)"]);
         assert_eq!(g.resources.len(), 1);

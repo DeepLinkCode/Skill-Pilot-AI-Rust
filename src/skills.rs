@@ -12,9 +12,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 /// Proficiency on the 1–5 scale. Zero means "not held".
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Level(pub i16);
 
@@ -32,13 +30,7 @@ impl Level {
     }
 
     pub fn all() -> [Level; 5] {
-        [
-            Self::BEGINNER,
-            Self::BASIC,
-            Self::INTERMEDIATE,
-            Self::ADVANCED,
-            Self::EXPERT,
-        ]
+        [Self::BEGINNER, Self::BASIC, Self::INTERMEDIATE, Self::ADVANCED, Self::EXPERT]
     }
 
     pub fn name(self) -> &'static str {
@@ -107,17 +99,9 @@ pub struct Graph {
 impl Graph {
     /// Validates skills and prerequisite edges (skill → prerequisites). Rejects duplicate IDs
     /// or names, unknown references, self references and cycles.
-    pub fn new(
-        all: Vec<Skill>,
-        prerequisites: &BTreeMap<i32, Vec<i32>>,
-    ) -> Result<Graph, GraphError> {
+    pub fn new(all: Vec<Skill>, prerequisites: &BTreeMap<i32, Vec<i32>>) -> Result<Graph, GraphError> {
         let mut problems = Vec::new();
-        let mut g = Graph {
-            by_id: HashMap::new(),
-            children: HashMap::new(),
-            prereqs: HashMap::new(),
-            ordered: Vec::new(),
-        };
+        let mut g = Graph { by_id: HashMap::new(), children: HashMap::new(), prereqs: HashMap::new(), ordered: Vec::new() };
         let mut names: HashMap<String, i32> = HashMap::new();
         for mut s in all {
             s.name = s.name.trim().to_string();
@@ -135,18 +119,12 @@ impl Graph {
             }
             let key = s.name.to_lowercase();
             if let Some(other) = names.get(&key) {
-                problems.push(format!(
-                    "duplicate skill name {:?} (ids {} and {})",
-                    s.name, other, s.id
-                ));
+                problems.push(format!("duplicate skill name {:?} (ids {} and {})", s.name, other, s.id));
                 continue;
             }
             names.insert(key, s.id);
             if s.source == Source::Extension && s.id < EXTENSION_ID_FLOOR {
-                problems.push(format!(
-                    "extension skill {} must use an id >= {}",
-                    s.id, EXTENSION_ID_FLOOR
-                ));
+                problems.push(format!("extension skill {} must use an id >= {}", s.id, EXTENSION_ID_FLOOR));
             }
             g.by_id.insert(s.id, s);
         }
@@ -187,8 +165,7 @@ impl Graph {
             if let Some(c) = find_cycle(&ids, |id| g.by_id[&id].parent_id.into_iter().collect()) {
                 problems.push(format!("parent cycle: {}", g.format_path(&c)));
             }
-            if let Some(c) = find_cycle(&ids, |id| g.prereqs.get(&id).cloned().unwrap_or_default())
-            {
+            if let Some(c) = find_cycle(&ids, |id| g.prereqs.get(&id).cloned().unwrap_or_default()) {
                 problems.push(format!("prerequisite cycle: {}", g.format_path(&c)));
             }
         }
@@ -209,10 +186,7 @@ impl Graph {
     }
 
     fn format_path(&self, ids: &[i32]) -> String {
-        ids.iter()
-            .map(|id| format!("{}({})", self.by_id[id].name, id))
-            .collect::<Vec<_>>()
-            .join(" → ")
+        ids.iter().map(|id| format!("{}({})", self.by_id[id].name, id)).collect::<Vec<_>>().join(" → ")
     }
 
     pub fn len(&self) -> usize {
@@ -233,10 +207,7 @@ impl Graph {
 
     /// Skill name, or a placeholder for unknown IDs.
     pub fn name(&self, id: i32) -> String {
-        self.by_id
-            .get(&id)
-            .map(|s| s.name.clone())
-            .unwrap_or_else(|| format!("skill #{id}"))
+        self.by_id.get(&id).map(|s| s.name.clone()).unwrap_or_else(|| format!("skill #{id}"))
     }
 
     /// Every skill sorted by name.
@@ -292,14 +263,7 @@ impl Graph {
             if let Some(d) = memo.get(&n) {
                 return *d;
             }
-            let best = g
-                .prereqs
-                .get(&n)
-                .into_iter()
-                .flatten()
-                .map(|p| go(g, *p, memo) + 1)
-                .max()
-                .unwrap_or(0);
+            let best = g.prereqs.get(&n).into_iter().flatten().map(|p| go(g, *p, memo) + 1).max().unwrap_or(0);
             memo.insert(n, best);
             best
         }
@@ -322,11 +286,7 @@ impl Graph {
             }
         }
         let order = |a: &i32, b: &i32| less(*a, *b).then(a.cmp(b));
-        let mut ready: Vec<i32> = indeg
-            .iter()
-            .filter(|(_, d)| **d == 0)
-            .map(|(id, _)| *id)
-            .collect();
+        let mut ready: Vec<i32> = indeg.iter().filter(|(_, d)| **d == 0).map(|(id, _)| *id).collect();
         let mut out = Vec::with_capacity(inset.len());
         while !ready.is_empty() {
             ready.sort_by(order);
@@ -373,12 +333,7 @@ fn find_cycle(ids: &[i32], next: impl Fn(i32) -> Vec<i32>) -> Option<Vec<i32>> {
         Grey,
         Black,
     }
-    fn visit(
-        id: i32,
-        next: &dyn Fn(i32) -> Vec<i32>,
-        color: &mut HashMap<i32, C>,
-        stack: &mut Vec<i32>,
-    ) -> Option<Vec<i32>> {
+    fn visit(id: i32, next: &dyn Fn(i32) -> Vec<i32>, color: &mut HashMap<i32, C>, stack: &mut Vec<i32>) -> Option<Vec<i32>> {
         color.insert(id, C::Grey);
         stack.push(id);
         for n in next(id) {
@@ -437,19 +392,11 @@ struct PrereqEdge {
 /// Decodes the official skills.json and the extension file into a validated graph.
 /// Unknown JSON fields are rejected.
 pub fn parse(official: &str, extension: &str) -> anyhow::Result<Graph> {
-    let base: Vec<Skill> =
-        serde_json::from_str(official).map_err(|e| anyhow::anyhow!("decode skills.json: {e}"))?;
-    let ext: TaxonomyFile = serde_json::from_str(extension)
-        .map_err(|e| anyhow::anyhow!("decode taxonomy extension: {e}"))?;
+    let base: Vec<Skill> = serde_json::from_str(official).map_err(|e| anyhow::anyhow!("decode skills.json: {e}"))?;
+    let ext: TaxonomyFile = serde_json::from_str(extension).map_err(|e| anyhow::anyhow!("decode taxonomy extension: {e}"))?;
     let mut all = Vec::with_capacity(base.len() + ext.extensions.len());
-    all.extend(base.into_iter().map(|s| Skill {
-        source: Source::Official,
-        ..s
-    }));
-    all.extend(ext.extensions.into_iter().map(|s| Skill {
-        source: Source::Extension,
-        ..s
-    }));
+    all.extend(base.into_iter().map(|s| Skill { source: Source::Official, ..s }));
+    all.extend(ext.extensions.into_iter().map(|s| Skill { source: Source::Extension, ..s }));
     let mut pre: BTreeMap<i32, Vec<i32>> = BTreeMap::new();
     for p in ext.prerequisites {
         pre.entry(p.skill).or_default().extend(p.requires);
@@ -474,24 +421,12 @@ pub async fn import(pool: &PgPool, g: &Graph) -> anyhow::Result<()> {
     }
     // Parents in a second pass so insertion order never violates the FK.
     for s in &g.ordered {
-        sqlx::query("UPDATE skills SET parent_id = $2 WHERE id = $1")
-            .bind(s.id)
-            .bind(s.parent_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query("UPDATE skills SET parent_id = $2 WHERE id = $1").bind(s.id).bind(s.parent_id).execute(&mut *tx).await?;
     }
-    sqlx::query("DELETE FROM skill_prerequisites")
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query("DELETE FROM skill_prerequisites").execute(&mut *tx).await?;
     for s in &g.ordered {
         for p in g.prereqs.get(&s.id).into_iter().flatten() {
-            sqlx::query(
-                "INSERT INTO skill_prerequisites (skill_id, prerequisite_id) VALUES ($1, $2)",
-            )
-            .bind(s.id)
-            .bind(*p)
-            .execute(&mut *tx)
-            .await?;
+            sqlx::query("INSERT INTO skill_prerequisites (skill_id, prerequisite_id) VALUES ($1, $2)").bind(s.id).bind(*p).execute(&mut *tx).await?;
         }
     }
     tx.commit().await?;
@@ -503,56 +438,32 @@ mod tests {
     use super::*;
 
     fn sk(id: i32, name: &str, parent: Option<i32>) -> Skill {
-        Skill {
-            id,
-            name: name.into(),
-            parent_id: parent,
-            source: Source::Official,
-        }
+        Skill { id, name: name.into(), parent_id: parent, source: Source::Official }
     }
 
     fn graph(edges: &[(i32, &[i32])]) -> Result<Graph, GraphError> {
-        let all = vec![
-            sk(1, "A", None),
-            sk(2, "B", Some(1)),
-            sk(3, "C", Some(1)),
-            sk(4, "D", None),
-        ];
+        let all = vec![sk(1, "A", None), sk(2, "B", Some(1)), sk(3, "C", Some(1)), sk(4, "D", None)];
         let pre: BTreeMap<i32, Vec<i32>> = edges.iter().map(|(k, v)| (*k, v.to_vec())).collect();
         Graph::new(all, &pre)
     }
 
     #[test]
     fn rejects_duplicates_unknown_parents_and_cycles() {
-        let err = Graph::new(
-            vec![sk(1, "A", None), sk(1, "B", None), sk(2, "a", None)],
-            &BTreeMap::new(),
-        )
-        .unwrap_err();
+        let err = Graph::new(vec![sk(1, "A", None), sk(1, "B", None), sk(2, "a", None)], &BTreeMap::new()).unwrap_err();
         assert!(err.0.iter().any(|p| p.contains("duplicate skill id 1")));
         assert!(err.0.iter().any(|p| p.contains("duplicate skill name")));
         let err = Graph::new(vec![sk(1, "A", Some(9))], &BTreeMap::new()).unwrap_err();
         assert!(err.0[0].contains("unknown parent 9"));
         let err = graph(&[(2, &[3]), (3, &[2])]).unwrap_err();
         assert!(err.0[0].starts_with("prerequisite cycle"), "{:?}", err.0);
-        let err = Graph::new(
-            vec![Skill {
-                source: Source::Extension,
-                ..sk(5, "E", None)
-            }],
-            &BTreeMap::new(),
-        )
-        .unwrap_err();
+        let err = Graph::new(vec![Skill { source: Source::Extension, ..sk(5, "E", None) }], &BTreeMap::new()).unwrap_err();
         assert!(err.0[0].contains(">= 10000"));
     }
 
     #[test]
     fn topo_order_puts_prerequisites_first() {
         let g = graph(&[(3, &[2]), (2, &[4])]).unwrap();
-        assert_eq!(
-            g.topo_order(&[3, 2, 4, 1], |_, _| Ordering::Equal),
-            vec![1, 4, 2, 3]
-        );
+        assert_eq!(g.topo_order(&[3, 2, 4, 1], |_, _| Ordering::Equal), vec![1, 4, 2, 3]);
         assert_eq!(g.prerequisite_closure(&[3]), vec![2, 4]);
         assert_eq!(g.depth(3), 2);
         assert_eq!(g.category(3), 1);
@@ -561,11 +472,7 @@ mod tests {
 
     #[test]
     fn embedded_seed_data_is_valid() {
-        let g = parse(
-            include_str!("../skills.json"),
-            include_str!("../seeds/taxonomy.json"),
-        )
-        .unwrap();
+        let g = parse(include_str!("../skills.json"), include_str!("../seeds/taxonomy.json")).unwrap();
         assert!(g.len() > 100);
         assert_eq!(g.get(10001).unwrap().source, Source::Extension);
         assert_eq!(g.by_name("golang").unwrap().id, 52);

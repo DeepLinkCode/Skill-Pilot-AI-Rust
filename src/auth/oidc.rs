@@ -76,11 +76,7 @@ pub fn challenge(verifier: &str) -> String {
 
 impl Oidc {
     pub fn new(cfg: OidcConfig, http: reqwest::Client) -> Self {
-        Self {
-            cfg,
-            http,
-            provider: RwLock::new(None),
-        }
+        Self { cfg, http, provider: RwLock::new(None) }
     }
 
     async fn provider(&self) -> Result<std::sync::Arc<Provider>, OidcError> {
@@ -97,58 +93,23 @@ impl Oidc {
     }
 
     async fn discover(&self) -> Result<Provider, OidcError> {
-        let url = format!(
-            "{}/.well-known/openid-configuration",
-            self.cfg.issuer.trim_end_matches('/')
-        );
+        let url = format!("{}/.well-known/openid-configuration", self.cfg.issuer.trim_end_matches('/'));
         let d = |e: reqwest::Error| OidcError::Discovery(e.without_url().to_string());
-        let meta: Discovery = self
-            .http
-            .get(url)
-            .timeout(Duration::from_secs(10))
-            .send()
-            .await
-            .map_err(d)?
-            .error_for_status()
-            .map_err(d)?
-            .json()
-            .await
-            .map_err(d)?;
+        let meta: Discovery =
+            self.http.get(url).timeout(Duration::from_secs(10)).send().await.map_err(d)?.error_for_status().map_err(d)?.json().await.map_err(d)?;
         if meta.issuer.trim_end_matches('/') != self.cfg.issuer.trim_end_matches('/') {
             return Err(OidcError::Discovery("issuer mismatch".into()));
         }
-        let jwks: JwkSet = self
-            .http
-            .get(&meta.jwks_uri)
-            .timeout(Duration::from_secs(10))
-            .send()
-            .await
-            .map_err(d)?
-            .error_for_status()
-            .map_err(d)?
-            .json()
-            .await
-            .map_err(d)?;
+        let jwks: JwkSet =
+            self.http.get(&meta.jwks_uri).timeout(Duration::from_secs(10)).send().await.map_err(d)?.error_for_status().map_err(d)?.json().await.map_err(d)?;
         Ok(Provider { meta, jwks })
     }
 
     /// Starts a login: the provider URL to redirect to and the flow to persist.
-    pub async fn auth_code_url(
-        &self,
-        redirect_uri: &str,
-        return_to: &str,
-        screen_hint: Option<&str>,
-    ) -> Result<(String, Flow), OidcError> {
+    pub async fn auth_code_url(&self, redirect_uri: &str, return_to: &str, screen_hint: Option<&str>) -> Result<(String, Flow), OidcError> {
         let p = self.provider().await?;
-        let f = Flow {
-            state: new_token(),
-            nonce: new_token(),
-            verifier: new_token(),
-            redirect_uri: redirect_uri.into(),
-            return_to: return_to.into(),
-        };
-        let mut u = url::Url::parse(&p.meta.authorization_endpoint)
-            .map_err(|e| OidcError::Discovery(e.to_string()))?;
+        let f = Flow { state: new_token(), nonce: new_token(), verifier: new_token(), redirect_uri: redirect_uri.into(), return_to: return_to.into() };
+        let mut u = url::Url::parse(&p.meta.authorization_endpoint).map_err(|e| OidcError::Discovery(e.to_string()))?;
         {
             let mut q = u.query_pairs_mut();
             q.append_pair("response_type", "code")
@@ -190,34 +151,17 @@ impl Oidc {
             .await
             .map_err(|e| OidcError::Exchange(e.without_url().to_string()))?;
         if !res.status().is_success() {
-            return Err(OidcError::Exchange(format!(
-                "HTTP {}",
-                res.status().as_u16()
-            )));
+            return Err(OidcError::Exchange(format!("HTTP {}", res.status().as_u16())));
         }
-        let tok: Tok = res
-            .json()
-            .await
-            .map_err(|e| OidcError::Exchange(e.without_url().to_string()))?;
-        let raw = tok
-            .id_token
-            .filter(|t| !t.is_empty())
-            .ok_or_else(|| OidcError::InvalidToken("no id_token in token response".into()))?;
+        let tok: Tok = res.json().await.map_err(|e| OidcError::Exchange(e.without_url().to_string()))?;
+        let raw = tok.id_token.filter(|t| !t.is_empty()).ok_or_else(|| OidcError::InvalidToken("no id_token in token response".into()))?;
         self.verify(&p, &raw, &f.nonce)
     }
 
     fn verify(&self, p: &Provider, raw: &str, nonce: &str) -> Result<Identity, OidcError> {
         let bad = |m: &str| OidcError::InvalidToken(m.to_string());
         let header = decode_header(raw).map_err(|e| bad(&e.to_string()))?;
-        if !matches!(
-            header.alg,
-            Algorithm::RS256
-                | Algorithm::RS384
-                | Algorithm::RS512
-                | Algorithm::ES256
-                | Algorithm::ES384
-                | Algorithm::PS256
-        ) {
+        if !matches!(header.alg, Algorithm::RS256 | Algorithm::RS384 | Algorithm::RS512 | Algorithm::ES256 | Algorithm::ES384 | Algorithm::PS256) {
             return Err(bad("unsupported signing algorithm"));
         }
         let jwk = match &header.kid {
@@ -231,28 +175,15 @@ impl Oidc {
         v.set_issuer(&[p.meta.issuer.as_str()]);
         v.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         v.leeway = 60;
-        let c = decode::<Claims>(raw, &key, &v)
-            .map_err(|e| bad(&e.to_string()))?
-            .claims;
+        let c = decode::<Claims>(raw, &key, &v).map_err(|e| bad(&e.to_string()))?.claims;
         if c.nonce.is_empty() || c.nonce != nonce {
             return Err(bad("nonce mismatch"));
         }
         let mut name = c.name.trim().to_string();
         if name.is_empty() || name == c.email {
-            name = if c.nickname.trim().is_empty() {
-                name
-            } else {
-                c.nickname.trim().to_string()
-            };
+            name = if c.nickname.trim().is_empty() { name } else { c.nickname.trim().to_string() };
         }
-        let mut id = Identity {
-            issuer: c.iss,
-            subject: c.sub,
-            email: c.email,
-            email_verified: c.email_verified,
-            name,
-            picture: c.picture.trim().into(),
-        };
+        let mut id = Identity { issuer: c.iss, subject: c.sub, email: c.email, email_verified: c.email_verified, name, picture: c.picture.trim().into() };
         id.normalize().map_err(bad)?;
         Ok(id)
     }
@@ -261,9 +192,7 @@ impl Oidc {
     pub fn logout_url(&self, return_to: &str) -> String {
         match url::Url::parse(&self.cfg.issuer).and_then(|u| u.join("v2/logout")) {
             Ok(mut u) => {
-                u.query_pairs_mut()
-                    .append_pair("client_id", &self.cfg.client_id)
-                    .append_pair("returnTo", return_to);
+                u.query_pairs_mut().append_pair("client_id", &self.cfg.client_id).append_pair("returnTo", return_to);
                 u.into()
             }
             Err(_) => return_to.into(),
@@ -277,26 +206,15 @@ mod tests {
 
     #[test]
     fn pkce_challenge_matches_rfc7636_example() {
-        assert_eq!(
-            challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
-            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-        );
+        assert_eq!(challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
     }
 
     #[test]
     fn logout_url_has_client_and_return() {
         let o = Oidc::new(
-            OidcConfig {
-                issuer: "https://t.auth0.com/".into(),
-                client_id: "cid".into(),
-                client_secret: "s".into(),
-                scopes: vec![],
-            },
+            OidcConfig { issuer: "https://t.auth0.com/".into(), client_id: "cid".into(), client_secret: "s".into(), scopes: vec![] },
             reqwest::Client::new(),
         );
-        assert_eq!(
-            o.logout_url("https://app/?m=signed_out"),
-            "https://t.auth0.com/v2/logout?client_id=cid&returnTo=https%3A%2F%2Fapp%2F%3Fm%3Dsigned_out"
-        );
+        assert_eq!(o.logout_url("https://app/?m=signed_out"), "https://t.auth0.com/v2/logout?client_id=cid&returnTo=https%3A%2F%2Fapp%2F%3Fm%3Dsigned_out");
     }
 }

@@ -11,13 +11,7 @@ use crate::roadmap::{Path, Status};
 
 /// Keeps user-influenced text on one line and stops it from opening links or HTML.
 fn md(s: &str) -> String {
-    s.replace('\r', "")
-        .replace('\n', " ")
-        .replace('\\', "\\\\")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('[', "\\[")
-        .replace(']', "\\]")
+    s.replace('\r', "").replace('\n', " ").replace('\\', "\\\\").replace('<', "&lt;").replace('>', "&gt;").replace('[', "\\[").replace(']', "\\]")
 }
 
 /// The roadmap as a checklist with objectives, assignments and rubrics.
@@ -58,11 +52,7 @@ pub fn markdown(p: &Path, owner: &str, now: DateTime<Utc>) -> String {
         }
         let a = &s.assignment;
         if !a.title.is_empty() {
-            b.push_str(&format!(
-                "- **Assignment: {}.** {}\n",
-                md(&a.title),
-                md(&a.brief)
-            ));
+            b.push_str(&format!("- **Assignment: {}.** {}\n", md(&a.title), md(&a.brief)));
             if !a.deliverable.is_empty() {
                 b.push_str(&format!("  - Deliverable: {}\n", md(&a.deliverable)));
             }
@@ -77,12 +67,7 @@ pub fn markdown(p: &Path, owner: &str, now: DateTime<Utc>) -> String {
 
 /// Escapes an iCalendar TEXT value (RFC 5545 §3.3.11).
 fn ics_text(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace(';', "\\;")
-        .replace(',', "\\,")
-        .replace("\r\n", "\\n")
-        .replace('\n', "\\n")
-        .replace('\r', "")
+    s.replace('\\', "\\\\").replace(';', "\\;").replace(',', "\\,").replace("\r\n", "\\n").replace('\n', "\\n").replace('\r', "")
 }
 
 /// Folds content lines longer than 75 octets without splitting UTF-8 sequences (RFC 5545 §3.1).
@@ -108,8 +93,7 @@ fn fold(s: &str) -> String {
 /// `hours_per_week` (at least 1).
 pub fn ics(p: &Path, hours_per_week: i32, start: DateTime<Utc>, domain: &str) -> String {
     let hpw = hours_per_week.max(1) as i64;
-    let mut day =
-        NaiveDate::from_ymd_opt(start.year(), start.month(), start.day()).expect("valid date");
+    let mut day = NaiveDate::from_ymd_opt(start.year(), start.month(), start.day()).expect("valid date");
     let stamp = start.format("%Y%m%dT%H%M%SZ").to_string();
     let mut b = String::new();
     let mut line = |s: String| {
@@ -120,36 +104,20 @@ pub fn ics(p: &Path, hours_per_week: i32, start: DateTime<Utc>, domain: &str) ->
     line("VERSION:2.0".into());
     line("PRODID:-//SkillPilot AI//Roadmap export//EN".into());
     line("CALSCALE:GREGORIAN".into());
-    line(format!(
-        "X-WR-CALNAME:{}",
-        ics_text(&format!("SkillPilot: {}", p.goal_title))
-    ));
-    for s in p
-        .steps
-        .iter()
-        .filter(|s| !matches!(s.status, Status::Completed | Status::Skipped))
-    {
+    line(format!("X-WR-CALNAME:{}", ics_text(&format!("SkillPilot: {}", p.goal_title))));
+    for s in p.steps.iter().filter(|s| !matches!(s.status, Status::Completed | Status::Skipped)) {
         let days = ((s.estimated_hours.max(1) as i64 * 7 + hpw - 1) / hpw).max(1);
         let end = day + chrono::Days::new(days as u64);
-        let mut desc = format!(
-            "{} → {}, about {} h.",
-            s.from_level, s.target_level, s.estimated_hours
-        );
+        let mut desc = format!("{} → {}, about {} h.", s.from_level, s.target_level, s.estimated_hours);
         if !s.assignment.title.is_empty() {
-            desc.push_str(&format!(
-                " Assignment: {}. {}",
-                s.assignment.title, s.assignment.brief
-            ));
+            desc.push_str(&format!(" Assignment: {}. {}", s.assignment.title, s.assignment.brief));
         }
         line("BEGIN:VEVENT".into());
         line(format!("UID:sp-path{}-step{}@{domain}", p.id, s.id));
         line(format!("DTSTAMP:{stamp}"));
         line(format!("DTSTART;VALUE=DATE:{}", day.format("%Y%m%d")));
         line(format!("DTEND;VALUE=DATE:{}", end.format("%Y%m%d")));
-        line(format!(
-            "SUMMARY:{}",
-            ics_text(&format!("{}. {}", s.position, s.title))
-        ));
+        line(format!("SUMMARY:{}", ics_text(&format!("{}. {}", s.position, s.title))));
         line(format!("DESCRIPTION:{}", ics_text(&desc)));
         line("TRANSP:TRANSPARENT".into());
         line("END:VEVENT".into());
@@ -199,23 +167,12 @@ impl Shares {
     }
 
     pub async fn get(&self, user_id: i64) -> AppResult<Share> {
-        let r: Option<bool> =
-            sqlx::query_scalar("SELECT show_name FROM roadmap_shares WHERE user_id = $1")
-                .bind(user_id)
-                .fetch_optional(&self.pool)
-                .await?;
-        Ok(r.map(|show_name| Share {
-            active: true,
-            show_name,
-        })
-        .unwrap_or_default())
+        let r: Option<bool> = sqlx::query_scalar("SELECT show_name FROM roadmap_shares WHERE user_id = $1").bind(user_id).fetch_optional(&self.pool).await?;
+        Ok(r.map(|show_name| Share { active: true, show_name }).unwrap_or_default())
     }
 
     pub async fn revoke(&self, user_id: i64) -> AppResult<()> {
-        sqlx::query("DELETE FROM roadmap_shares WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query("DELETE FROM roadmap_shares WHERE user_id = $1").bind(user_id).execute(&self.pool).await?;
         Ok(())
     }
 
@@ -243,9 +200,6 @@ mod tests {
         assert!(f.split("\r\n").all(|l| l.len() <= 75));
         assert_eq!(f.replace("\r\n ", ""), long);
         assert_eq!(ics_text("a,b;c\nd"), "a\\,b\\;c\\nd");
-        assert_eq!(
-            md("[x](javascript:)\n<b>"),
-            "\\[x\\](javascript:) &lt;b&gt;"
-        );
+        assert_eq!(md("[x](javascript:)\n<b>"), "\\[x\\](javascript:) &lt;b&gt;");
     }
 }

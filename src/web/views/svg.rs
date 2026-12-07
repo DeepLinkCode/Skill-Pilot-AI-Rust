@@ -39,11 +39,7 @@ fn f1(v: f64) -> String {
 }
 
 pub fn truncate_runes(s: &str, n: usize) -> String {
-    if s.chars().count() > n {
-        s.chars().take(n - 1).collect::<String>() + "…"
-    } else {
-        s.into()
-    }
+    if s.chars().count() > n { s.chars().take(n - 1).collect::<String>() + "…" } else { s.into() }
 }
 
 /// Current vs target for the goal's explicit requirements; needs at least three axes.
@@ -58,13 +54,7 @@ pub fn radar(r: &GapResult) -> Option<Radar> {
         let d = RADIUS * level / MAX;
         (CENTER + d * a.cos(), CENTER + d * a.sin())
     };
-    let poly = |level: &dyn Fn(usize) -> f64| {
-        (0..n)
-            .map(|i| pt(i, level(i)))
-            .map(|(x, y)| format!("{x:.1},{y:.1}"))
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
+    let poly = |level: &dyn Fn(usize) -> f64| (0..n).map(|i| pt(i, level(i))).map(|(x, y)| format!("{x:.1},{y:.1}")).collect::<Vec<_>>().join(" ");
     let rings = (1..=5).map(|l| poly(&|_| l as f64)).collect();
     let target = poly(&|i| f64::from(items[i].target.0));
     let current = poly(&|i| f64::from(items[i].current.0.min(items[i].target.0 + 1)));
@@ -81,39 +71,15 @@ pub fn radar(r: &GapResult) -> Option<Radar> {
             "middle"
         };
         let title = format!("{}: {} of {}", it.name, it.current, it.target);
-        axes.push(Axis {
-            x2: f1(x),
-            y2: f1(y),
-            lx: f1(lx),
-            ly: f1(ly + 4.0),
-            anchor,
-            label: truncate_runes(&it.name, 16),
-            title: title.clone(),
-        });
+        axes.push(Axis { x2: f1(x), y2: f1(y), lx: f1(lx), ly: f1(ly + 4.0), anchor, label: truncate_runes(&it.name, 16), title: title.clone() });
         let (cx, cy) = pt(i, f64::from(it.current.0));
-        dots.push(Dot {
-            cx: f1(cx),
-            cy: f1(cy),
-            class: format!("radar-dot {}", it.status.as_str()),
-            title,
-        });
+        dots.push(Dot { cx: f1(cx), cy: f1(cy), class: format!("radar-dot {}", it.status.as_str()), title });
     }
-    Some(Radar {
-        rings,
-        axes,
-        target,
-        current,
-        dots,
-    })
+    Some(Radar { rings, axes, target, current, dots })
 }
 
 pub fn radar_description(r: &GapResult) -> String {
-    r.items
-        .iter()
-        .filter(|i| !i.implied)
-        .map(|i| format!("{} {} of {}", i.name, i.current, i.target))
-        .collect::<Vec<_>>()
-        .join("; ")
+    r.items.iter().filter(|i| !i.implied).map(|i| format!("{} {} of {}", i.name, i.current, i.target)).collect::<Vec<_>>().join("; ")
 }
 
 pub const RADAR_CENTER: &str = "180.0";
@@ -135,12 +101,7 @@ const BAR_W: f64 = 300.0;
 
 /// Spans on a shared time axis.
 pub fn trace_rows(spans: &[Span]) -> Vec<TraceRow> {
-    let total = spans
-        .iter()
-        .map(|s| s.start_ms + s.duration_ms)
-        .max()
-        .unwrap_or(1)
-        .max(1) as f64;
+    let total = spans.iter().map(|s| s.start_ms + s.duration_ms).max().unwrap_or(1).max(1) as f64;
     spans
         .iter()
         .enumerate()
@@ -151,11 +112,7 @@ pub fn trace_rows(spans: &[Span]) -> Vec<TraceRow> {
             if !s.ok {
                 class.push_str(" span-fail");
             }
-            let label = if s.kind == "attempt" {
-                format!("  ↳ {} · {}", s.detail, s.name)
-            } else {
-                format!("{} · {}", s.kind, s.name)
-            };
+            let label = if s.kind == "attempt" { format!("  ↳ {} · {}", s.detail, s.name) } else { format!("{} · {}", s.kind, s.name) };
             let mut title = format!("{} {}: {} ms", s.kind, s.name, s.duration_ms);
             if !s.error.is_empty() {
                 title.push_str(&format!(" — {}", s.error));
@@ -181,14 +138,7 @@ pub fn trace_height(spans: &[Span]) -> String {
 }
 
 pub fn trace_total(spans: &[Span]) -> String {
-    format!(
-        "{} ms",
-        spans
-            .iter()
-            .map(|s| s.start_ms + s.duration_ms)
-            .max()
-            .unwrap_or(0)
-    )
+    format!("{} ms", spans.iter().map(|s| s.start_ms + s.duration_ms).max().unwrap_or(0))
 }
 
 #[cfg(test)]
@@ -213,10 +163,7 @@ mod tests {
 
     #[test]
     fn radar_needs_three_axes() {
-        let mut r = GapResult {
-            items: vec![item(1, 1, 3), item(2, 2, 4)],
-            ..Default::default()
-        };
+        let mut r = GapResult { items: vec![item(1, 1, 3), item(2, 2, 4)], ..Default::default() };
         assert!(radar(&r).is_none());
         r.items.push(item(3, 0, 5));
         let m = radar(&r).unwrap();

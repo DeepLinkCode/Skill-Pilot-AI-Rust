@@ -5,11 +5,7 @@ use skillpilot::agenteval;
 
 #[tokio::test]
 async fn every_agenteval_scenario_passes() {
-    if skillpilot::testdb::provision()
-        .await
-        .map(|d| tokio::spawn(d.drop_db()))
-        .is_none()
-    {
+    if skillpilot::testdb::provision().await.map(|d| tokio::spawn(d.drop_db())).is_none() {
         return;
     }
     let results = agenteval::run_all().await.expect("run suite");

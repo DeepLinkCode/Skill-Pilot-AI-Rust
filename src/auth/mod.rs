@@ -62,11 +62,7 @@ impl Identity {
     pub fn normalize(&mut self) -> Result<(), &'static str> {
         self.issuer = self.issuer.trim().into();
         self.subject = self.subject.trim().into();
-        if self.issuer.is_empty()
-            || self.subject.is_empty()
-            || self.issuer.len() > 255
-            || self.subject.len() > 255
-        {
+        if self.issuer.is_empty() || self.subject.is_empty() || self.issuer.len() > 255 || self.subject.len() > 255 {
             return Err("identity needs issuer and subject");
         }
         self.email = clip(&self.email.trim().to_lowercase(), 320);
@@ -90,12 +86,8 @@ fn clip(s: &str, n: usize) -> String {
 }
 
 /// Image origins avatars may load from; the CSP img-src lists exactly these.
-pub const AVATAR_HOSTS: [&str; 4] = [
-    "https://*.googleusercontent.com",
-    "https://avatars.githubusercontent.com",
-    "https://gravatar.com",
-    "https://*.gravatar.com",
-];
+pub const AVATAR_HOSTS: [&str; 4] =
+    ["https://*.googleusercontent.com", "https://avatars.githubusercontent.com", "https://gravatar.com", "https://*.gravatar.com"];
 
 /// The provider's photo (Google, GitHub) first, then Gravatar for a verified email (d=404 so a
 /// missing Gravatar fails and the UI shows initials), else "".
@@ -107,10 +99,7 @@ pub fn avatar_url(id: &Identity) -> String {
     if email.is_empty() || !id.email_verified {
         return String::new();
     }
-    format!(
-        "https://gravatar.com/avatar/{}?s=80&d=404",
-        hex::encode(Sha256::digest(email.as_bytes()))
-    )
+    format!("https://gravatar.com/avatar/{}?s=80&d=404", hex::encode(Sha256::digest(email.as_bytes())))
 }
 
 /// Keeps a picture only if it is https on an allowed host. Auth0's default for password accounts
@@ -121,8 +110,7 @@ fn provider_picture(raw: &str) -> Option<String> {
         return None;
     }
     let host = u.host_str()?.to_lowercase();
-    (host.ends_with(".googleusercontent.com") || host == "avatars.githubusercontent.com")
-        .then(|| u.to_string())
+    (host.ends_with(".googleusercontent.com") || host == "avatars.githubusercontent.com").then(|| u.to_string())
 }
 
 /// Keeps only same-site relative paths, so a login never redirects off-site.
@@ -152,18 +140,12 @@ impl Store {
     }
 
     fn hash(&self, token: &str) -> Vec<u8> {
-        let mut m =
-            <Hmac<Sha256> as Mac>::new_from_slice(&self.key).expect("hmac accepts any key length");
+        let mut m = <Hmac<Sha256> as Mac>::new_from_slice(&self.key).expect("hmac accepts any key length");
         m.update(token.as_bytes());
         m.finalize().into_bytes().to_vec()
     }
 
-    pub async fn create_session(
-        &self,
-        user_id: i64,
-        idle: Duration,
-        max_life: Duration,
-    ) -> AppResult<(String, Session)> {
+    pub async fn create_session(&self, user_id: i64, idle: Duration, max_life: Duration) -> AppResult<(String, Session)> {
         let token = new_token();
         let r = sqlx::query(
             "INSERT INTO auth_sessions (token_hash, user_id, idle_expires_at, expires_at)
@@ -176,14 +158,7 @@ impl Store {
         .bind(idle.max(max_life).as_secs_f64())
         .fetch_one(&self.pool)
         .await?;
-        Ok((
-            token,
-            Session {
-                user_id,
-                idle_expires_at: r.get(0),
-                expires_at: r.get(1),
-            },
-        ))
+        Ok((token, Session { user_id, idle_expires_at: r.get(0), expires_at: r.get(1) }))
     }
 
     /// Verifies `token` and slides its idle expiry forward (never past the absolute expiry).
@@ -203,11 +178,7 @@ impl Store {
         else {
             return Ok(None);
         };
-        let mut s = Session {
-            user_id: r.get(0),
-            idle_expires_at: r.get(1),
-            expires_at: r.get(2),
-        };
+        let mut s = Session { user_id: r.get(0), idle_expires_at: r.get(1), expires_at: r.get(2) };
         let age: i64 = r.get(3);
         if age >= RENEW_AFTER_SECS {
             if let Some(x) = sqlx::query_scalar::<_, DateTime<Utc>>(
@@ -227,24 +198,15 @@ impl Store {
 
     pub async fn delete_session(&self, token: &str) -> AppResult<()> {
         if !token.is_empty() {
-            sqlx::query("DELETE FROM auth_sessions WHERE token_hash = $1")
-                .bind(self.hash(token))
-                .execute(&self.pool)
-                .await?;
+            sqlx::query("DELETE FROM auth_sessions WHERE token_hash = $1").bind(self.hash(token)).execute(&self.pool).await?;
         }
         Ok(())
     }
 
     /// Removes expired sessions and abandoned login flows.
     pub async fn purge(&self) -> AppResult<u64> {
-        let a = sqlx::query(
-            "DELETE FROM auth_sessions WHERE expires_at <= now() OR idle_expires_at <= now()",
-        )
-        .execute(&self.pool)
-        .await?;
-        let b = sqlx::query("DELETE FROM auth_login_flows WHERE expires_at <= now()")
-            .execute(&self.pool)
-            .await?;
+        let a = sqlx::query("DELETE FROM auth_sessions WHERE expires_at <= now() OR idle_expires_at <= now()").execute(&self.pool).await?;
+        let b = sqlx::query("DELETE FROM auth_login_flows WHERE expires_at <= now()").execute(&self.pool).await?;
         Ok(a.rows_affected() + b.rows_affected())
     }
 
@@ -277,13 +239,7 @@ impl Store {
         if r.get::<bool, _>(4) {
             return Err(AppError::NotFound);
         }
-        Ok(Flow {
-            state: state.into(),
-            nonce: r.get(0),
-            verifier: r.get(1),
-            redirect_uri: r.get(2),
-            return_to: r.get(3),
-        })
+        Ok(Flow { state: state.into(), nonce: r.get(0), verifier: r.get(1), redirect_uri: r.get(2), return_to: r.get(3) })
     }
 
     /// The profile linked to (issuer, subject); refreshes the informational claims.
@@ -328,18 +284,11 @@ impl Store {
     /// Moves the identity of `from` to `to` (demo reset). The old profile is kept, unlinked.
     pub async fn relink(&self, from: i64, to: i64) -> AppResult<()> {
         let mut tx = self.pool.begin().await?;
-        let r = sqlx::query("UPDATE user_identities SET user_id = $2 WHERE user_id = $1")
-            .bind(from)
-            .bind(to)
-            .execute(&mut *tx)
-            .await?;
+        let r = sqlx::query("UPDATE user_identities SET user_id = $2 WHERE user_id = $1").bind(from).bind(to).execute(&mut *tx).await?;
         if r.rows_affected() == 0 {
             return Err(AppError::NotFound);
         }
-        sqlx::query("DELETE FROM auth_sessions WHERE user_id = $1")
-            .bind(from)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query("DELETE FROM auth_sessions WHERE user_id = $1").bind(from).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -350,26 +299,13 @@ impl Store {
             .fetch_optional(&self.pool)
             .await?
             .ok_or(AppError::NotFound)?;
-        Ok(Identity {
-            issuer: r.get(0),
-            subject: r.get(1),
-            email: r.get(2),
-            email_verified: r.get(3),
-            name: r.get(4),
-            picture: r.get(5),
-        })
+        Ok(Identity { issuer: r.get(0), subject: r.get(1), email: r.get(2), email_verified: r.get(3), name: r.get(4), picture: r.get(5) })
     }
 }
 
 /// Matches a verified email or an exact "provider|id" subject against an account list.
 pub fn match_account(list: &[String], id: &Identity) -> bool {
-    list.iter().any(|e| {
-        if e.contains('|') {
-            *e == id.subject.to_lowercase()
-        } else {
-            id.email_verified && !id.email.is_empty() && *e == id.email
-        }
-    })
+    list.iter().any(|e| if e.contains('|') { *e == id.subject.to_lowercase() } else { id.email_verified && !id.email.is_empty() && *e == id.email })
 }
 
 #[cfg(test)]
@@ -378,20 +314,11 @@ mod tests {
 
     #[test]
     fn avatar_prefers_provider_then_gravatar_then_none() {
-        let mut id = Identity {
-            email: "alex@example.com".into(),
-            email_verified: true,
-            ..Default::default()
-        };
+        let mut id = Identity { email: "alex@example.com".into(), email_verified: true, ..Default::default() };
         id.picture = "https://lh3.googleusercontent.com/a/x".into();
         assert!(avatar_url(&id).starts_with("https://lh3.googleusercontent.com"));
-        id.picture =
-            "https://s.gravatar.com/avatar/abc?d=https%3A%2F%2Fcdn.auth0.com%2Favatars%2Fal.png"
-                .into();
-        assert_eq!(
-            avatar_url(&id),
-            "https://gravatar.com/avatar/6db61e6dcbcf2390e4a46af426f26a133a3bee45021422fc7ae86e9136f14110?s=80&d=404"
-        );
+        id.picture = "https://s.gravatar.com/avatar/abc?d=https%3A%2F%2Fcdn.auth0.com%2Favatars%2Fal.png".into();
+        assert_eq!(avatar_url(&id), "https://gravatar.com/avatar/6db61e6dcbcf2390e4a46af426f26a133a3bee45021422fc7ae86e9136f14110?s=80&d=404");
         id.email_verified = false;
         assert_eq!(avatar_url(&id), "");
         id.picture = "http://avatars.githubusercontent.com/u/1".into();
@@ -401,32 +328,17 @@ mod tests {
     #[test]
     fn return_to_is_same_site_only() {
         assert_eq!(safe_return_to("/roadmap?x=1"), "/roadmap?x=1");
-        for bad in [
-            "",
-            "//evil.com",
-            "https://evil.com",
-            "/login?next=/",
-            "/\\evil",
-            "/a\nb",
-        ] {
+        for bad in ["", "//evil.com", "https://evil.com", "/login?next=/", "/\\evil", "/a\nb"] {
             assert_eq!(safe_return_to(bad), "/", "{bad:?}");
         }
     }
 
     #[test]
     fn accounts_match_verified_email_or_subject() {
-        let id = Identity {
-            subject: "auth0|ABC".into(),
-            email: "a@b.c".into(),
-            email_verified: true,
-            ..Default::default()
-        };
+        let id = Identity { subject: "auth0|ABC".into(), email: "a@b.c".into(), email_verified: true, ..Default::default() };
         assert!(match_account(&["a@b.c".into()], &id));
         assert!(match_account(&["auth0|abc".into()], &id));
-        let unverified = Identity {
-            email_verified: false,
-            ..id
-        };
+        let unverified = Identity { email_verified: false, ..id };
         assert!(!match_account(&["a@b.c".into()], &unverified));
     }
 }

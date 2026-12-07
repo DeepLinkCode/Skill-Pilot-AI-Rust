@@ -53,12 +53,7 @@ pub struct Message {
 
 impl Message {
     pub fn new(role: Role, content: impl Into<String>) -> Self {
-        Self {
-            role,
-            content: content.into(),
-            tool_calls: vec![],
-            tool_call_id: String::new(),
-        }
+        Self { role, content: content.into(), tool_calls: vec![], tool_call_id: String::new() }
     }
 }
 
@@ -75,21 +70,14 @@ pub struct ToolCall {
 
 impl ToolCall {
     pub fn new(id: &str, name: &str, args: &str) -> Self {
-        let arguments =
-            RawValue::from_string(args.to_string()).unwrap_or_else(|_| raw_string(args));
-        Self {
-            id: id.into(),
-            name: name.into(),
-            arguments,
-            provider_data: None,
-        }
+        let arguments = RawValue::from_string(args.to_string()).unwrap_or_else(|_| raw_string(args));
+        Self { id: id.into(), name: name.into(), arguments, provider_data: None }
     }
 }
 
 /// `s` as a JSON string value (used when a model sends arguments that are not valid JSON).
 pub fn raw_string(s: &str) -> Box<RawValue> {
-    RawValue::from_string(serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into()))
-        .expect("valid JSON string")
+    RawValue::from_string(serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into())).expect("valid JSON string")
 }
 
 pub fn raw_json(s: &str) -> Box<RawValue> {
@@ -160,51 +148,28 @@ pub struct LlmError {
 
 impl LlmError {
     pub fn new(kind: Kind, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            status: 0,
-            message: message.into(),
-            retry_after: None,
-        }
+        Self { kind, status: 0, message: message.into(), retry_after: None }
     }
 
     pub fn with_status(kind: Kind, status: u16, message: impl Into<String>) -> Self {
-        Self {
-            kind,
-            status,
-            message: message.into(),
-            retry_after: None,
-        }
+        Self { kind, status, message: message.into(), retry_after: None }
     }
 
     /// Whether retrying may succeed.
     pub fn transient(&self) -> bool {
-        matches!(
-            self.kind,
-            Kind::Timeout | Kind::RateLimited | Kind::Unavailable
-        )
+        matches!(self.kind, Kind::Timeout | Kind::RateLimited | Kind::Unavailable)
     }
 
     /// Error kind and status only, for traces.
     pub fn label(&self) -> String {
-        if self.status != 0 {
-            format!("{} (HTTP {})", self.kind.as_str(), self.status)
-        } else {
-            self.kind.as_str().to_string()
-        }
+        if self.status != 0 { format!("{} (HTTP {})", self.kind.as_str(), self.status) } else { self.kind.as_str().to_string() }
     }
 }
 
 impl fmt::Display for LlmError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.status != 0 {
-            write!(
-                f,
-                "llm {} (HTTP {}): {}",
-                self.kind.as_str(),
-                self.status,
-                self.message
-            )
+            write!(f, "llm {} (HTTP {}): {}", self.kind.as_str(), self.status, self.message)
         } else {
             write!(f, "llm {}: {}", self.kind.as_str(), self.message)
         }
@@ -266,11 +231,7 @@ pub struct Tuning {
 
 impl Default for Tuning {
     fn default() -> Self {
-        Self {
-            timeout: Duration::from_secs(30),
-            max_retries: 2,
-            base_backoff: Duration::from_millis(500),
-        }
+        Self { timeout: Duration::from_secs(30), max_retries: 2, base_backoff: Duration::from_millis(500) }
     }
 }
 
@@ -289,10 +250,7 @@ pub(crate) fn backoff_delay(base: Duration, attempt: u32, last: &LlmError) -> Du
 /// Classifies a failed HTTP round trip.
 pub(crate) fn transport_error(e: &reqwest::Error, timeout: Duration) -> LlmError {
     if e.is_timeout() {
-        LlmError::new(
-            Kind::Timeout,
-            format!("no response within {}s", timeout.as_secs()),
-        )
+        LlmError::new(Kind::Timeout, format!("no response within {}s", timeout.as_secs()))
     } else {
         LlmError::new(Kind::Unavailable, "connection failed")
     }
@@ -309,9 +267,7 @@ pub(crate) fn status_error(status: u16, msg: String, retry_after: Option<&str>) 
     };
     let mut e = LlmError::with_status(kind, status, msg);
     if kind == Kind::RateLimited {
-        e.retry_after = retry_after
-            .and_then(|s| s.trim().parse::<u64>().ok())
-            .map(Duration::from_secs);
+        e.retry_after = retry_after.and_then(|s| s.trim().parse::<u64>().ok()).map(Duration::from_secs);
     }
     e
 }
@@ -331,11 +287,7 @@ pub(crate) fn provider_message(raw: &[u8]) -> String {
         message: String,
     }
     let mut msg = match serde_json::from_slice::<Outer>(raw) {
-        Ok(o) => o
-            .error
-            .map(|e| e.message)
-            .filter(|m| !m.is_empty())
-            .unwrap_or(o.message),
+        Ok(o) => o.error.map(|e| e.message).filter(|m| !m.is_empty()).unwrap_or(o.message),
         Err(_) => String::new(),
     };
     if msg.is_empty() {
@@ -358,10 +310,7 @@ mod tests {
 
     #[test]
     fn status_classification() {
-        assert_eq!(
-            status_error(429, "x".into(), Some("3")).retry_after,
-            Some(Duration::from_secs(3))
-        );
+        assert_eq!(status_error(429, "x".into(), Some("3")).retry_after, Some(Duration::from_secs(3)));
         assert_eq!(status_error(401, "".into(), None).kind, Kind::Auth);
         assert_eq!(status_error(503, "".into(), None).kind, Kind::Unavailable);
         assert_eq!(status_error(504, "".into(), None).kind, Kind::Timeout);
@@ -372,10 +321,7 @@ mod tests {
 
     #[test]
     fn provider_message_is_bounded() {
-        assert_eq!(
-            provider_message(br#"{"error":{"message":"bad key"}}"#),
-            "bad key"
-        );
+        assert_eq!(provider_message(br#"{"error":{"message":"bad key"}}"#), "bad key");
         assert_eq!(provider_message(br#"{"message":"m"}"#), "m");
         assert!(provider_message("x".repeat(500).as_bytes()).chars().count() <= 201);
     }

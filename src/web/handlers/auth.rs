@@ -17,9 +17,7 @@ use crate::profile::{self, Input};
 use crate::web::AppState;
 use crate::web::middleware::ClientInfo;
 use crate::web::respond::{Ctx, html, redirect};
-use crate::web::session::{
-    LOGIN_COOKIE, SESSION_COOKIE, SessionToken, THEME_COOKIE, clear_cookie, cookie, set_cookie,
-};
+use crate::web::session::{LOGIN_COOKIE, SESSION_COOKIE, SessionToken, THEME_COOKIE, clear_cookie, cookie, set_cookie};
 use crate::web::views::layout::{LoginData, Notice, login};
 use crate::web::{CurrentUser, views};
 
@@ -28,23 +26,11 @@ fn login_message(key: &str) -> Notice {
     let (level, text) = match key {
         "expired" => ("info", "Your session expired. Please sign in again."),
         "signed_out" => ("info", "You have been signed out."),
-        "cancelled" => (
-            "info",
-            "Sign-in was cancelled. You can try again whenever you are ready.",
-        ),
-        "denied" => (
-            "error",
-            "Your account is not allowed to sign in to SkillPilot AI.",
-        ),
-        "state" => (
-            "error",
-            "That sign-in link has expired or was already used. Please start again.",
-        ),
+        "cancelled" => ("info", "Sign-in was cancelled. You can try again whenever you are ready."),
+        "denied" => ("error", "Your account is not allowed to sign in to SkillPilot AI."),
+        "state" => ("error", "That sign-in link has expired or was already used. Please start again."),
         "failed" => ("error", "We could not complete sign-in. Please try again."),
-        "provider" => (
-            "error",
-            "The sign-in service is unreachable right now. Please try again in a moment.",
-        ),
+        "provider" => ("error", "The sign-in service is unreachable right now. Please try again in a moment."),
         "deleted" => ("info", "Your SkillPilot data was deleted."),
         _ => ("", ""),
     };
@@ -59,14 +45,7 @@ fn public_origin(st: &AppState, info: Option<&ClientInfo>) -> String {
 }
 
 fn login_redirect(h: &HeaderMap, msg: &str) -> Response {
-    redirect(
-        h,
-        &if msg.is_empty() {
-            "/login".into()
-        } else {
-            format!("/login?m={msg}")
-        },
-    )
+    redirect(h, &if msg.is_empty() { "/login".into() } else { format!("/login?m={msg}") })
 }
 
 pub async fn login_page(State(st): State<AppState>, req: Request) -> Response {
@@ -80,11 +59,7 @@ pub async fn login_page(State(st): State<AppState>, req: Request) -> Response {
         next: safe_return_to(&super::query_param(uri, "next")),
         notice: login_message(&super::query_param(uri, "m")),
     };
-    let code = if d.notice.level == "error" {
-        StatusCode::BAD_REQUEST
-    } else {
-        StatusCode::OK
-    };
+    let code = if d.notice.level == "error" { StatusCode::BAD_REQUEST } else { StatusCode::OK };
     html(code, login(&d))
 }
 
@@ -92,18 +67,12 @@ pub async fn login_page(State(st): State<AppState>, req: Request) -> Response {
 /// state to this browser with a short-lived cookie and redirects to Universal Login.
 pub async fn start_login(State(st): State<AppState>, req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let body = axum::body::to_bytes(body, crate::web::MAX_BODY)
-        .await
-        .unwrap_or_default();
+    let body = axum::body::to_bytes(body, crate::web::MAX_BODY).await.unwrap_or_default();
     let f = form(&body);
     let Some(oidc) = &st.app.oidc else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let redirect_uri = format!(
-        "{}{}",
-        public_origin(&st, parts.extensions.get::<ClientInfo>()),
-        st.app.config.auth.callback_path
-    );
+    let redirect_uri = format!("{}{}", public_origin(&st, parts.extensions.get::<ClientInfo>()), st.app.config.auth.callback_path);
     let hint = (f.get("screen_hint") == "signup").then_some("signup");
     let (target, flow) = match oidc.auth_code_url(&redirect_uri, f.get("next"), hint).await {
         Ok(x) => x,
@@ -116,16 +85,7 @@ pub async fn start_login(State(st): State<AppState>, req: Request) -> Response {
         return super::ctx(&parts).fail(e);
     }
     let mut r = Redirect::to(&target).into_response();
-    r.headers_mut().append(
-        header::SET_COOKIE,
-        set_cookie(
-            &st.app.config.session,
-            LOGIN_COOKIE,
-            &flow.state,
-            FLOW_TTL.as_secs() as i64,
-            true,
-        ),
-    );
+    r.headers_mut().append(header::SET_COOKIE, set_cookie(&st.app.config.session, LOGIN_COOKIE, &flow.state, FLOW_TTL.as_secs() as i64, true));
     r
 }
 
@@ -141,8 +101,7 @@ pub async fn callback(State(st): State<AppState>, req: Request) -> Response {
         r
     };
     let state = q("state");
-    let bound = cookie(h, LOGIN_COOKIE)
-        .is_some_and(|c| !state.is_empty() && bool::from(c.as_bytes().ct_eq(state.as_bytes())));
+    let bound = cookie(h, LOGIN_COOKIE).is_some_and(|c| !state.is_empty() && bool::from(c.as_bytes().ct_eq(state.as_bytes())));
     if !bound {
         tracing::warn!("auth: callback state missing or not bound to this browser");
         return fin(login_redirect(h, "state"));
@@ -167,21 +126,14 @@ pub async fn callback(State(st): State<AppState>, req: Request) -> Response {
     if code.is_empty() || code.len() > 2048 {
         return fin(login_redirect(h, "failed"));
     }
-    if flow.redirect_uri
-        != format!(
-            "{}{}",
-            public_origin(&st, parts.extensions.get::<ClientInfo>()),
-            st.app.config.auth.callback_path
-        )
-    {
+    if flow.redirect_uri != format!("{}{}", public_origin(&st, parts.extensions.get::<ClientInfo>()), st.app.config.auth.callback_path) {
         tracing::warn!("auth: callback origin differs from login origin");
         return fin(login_redirect(h, "state"));
     }
     let Some(oidc) = &st.app.oidc else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let id = match tokio::time::timeout(Duration::from_secs(15), oidc.exchange(&flow, &code)).await
-    {
+    let id = match tokio::time::timeout(Duration::from_secs(15), oidc.exchange(&flow, &code)).await {
         Ok(Ok(id)) => id,
         Ok(Err(e)) => {
             tracing::warn!(err = %e, "auth: code exchange or token verification failed");
@@ -225,15 +177,7 @@ async fn user_for_identity(st: &AppState, id: &Identity) -> Result<(i64, bool), 
     let p = if match_account(&a.config.demo_accounts, id) {
         demo::create(&a.profiles, &a.goals).await?
     } else {
-        a.profiles
-            .create(
-                Input {
-                    display_name: display_name(id),
-                    ..Default::default()
-                },
-                false,
-            )
-            .await?
+        a.profiles.create(Input { display_name: display_name(id), ..Default::default() }, false).await?
     };
     match a.auth.link(p.id, id).await {
         Ok((_, true)) => Ok((p.id, true)),
@@ -255,11 +199,7 @@ fn display_name(id: &Identity) -> String {
         name = id.email.split('@').next().unwrap_or("").to_string();
     }
     let name: String = name.trim().chars().take(80).collect();
-    if name.is_empty() {
-        "Developer".into()
-    } else {
-        name
-    }
+    if name.is_empty() { "Developer".into() } else { name }
 }
 
 fn truncate(s: &str, n: usize) -> String {
@@ -268,25 +208,14 @@ fn truncate(s: &str, n: usize) -> String {
 
 /// Creates a session and sets its cookie; any previous session of this browser is revoked first,
 /// so a login always rotates the token (no fixation).
-async fn start_session(
-    st: &AppState,
-    h: &HeaderMap,
-    uid: i64,
-    mut r: Response,
-) -> Result<Response, AppError> {
+async fn start_session(st: &AppState, h: &HeaderMap, uid: i64, mut r: Response) -> Result<Response, AppError> {
     let a = &st.app;
     if let Some(old) = cookie(h, SESSION_COOKIE) {
         let _ = a.auth.delete_session(&old).await;
     }
-    let (tok, sess) = a
-        .auth
-        .create_session(uid, a.config.session.idle, a.config.session.max_lifetime)
-        .await?;
+    let (tok, sess) = a.auth.create_session(uid, a.config.session.idle, a.config.session.max_lifetime).await?;
     let max_age = (sess.expires_at - chrono::Utc::now()).num_seconds().max(0);
-    r.headers_mut().append(
-        header::SET_COOKIE,
-        set_cookie(&a.config.session, SESSION_COOKIE, &tok, max_age, false),
-    );
+    r.headers_mut().append(header::SET_COOKIE, set_cookie(&a.config.session, SESSION_COOKIE, &tok, max_age, false));
     Ok(r)
 }
 
@@ -305,92 +234,46 @@ pub async fn logout(State(st): State<AppState>, req: Request) -> Response {
     }
     let info = req.extensions().get::<ClientInfo>().cloned();
     let mut r = sign_out_redirect(&st, req.headers(), info.as_ref(), "signed_out");
-    r.headers_mut().append(
-        header::SET_COOKIE,
-        clear_cookie(&st.app.config.session, SESSION_COOKIE),
-    );
+    r.headers_mut().append(header::SET_COOKIE, clear_cookie(&st.app.config.session, SESSION_COOKIE));
     r
 }
 
-fn sign_out_redirect(
-    st: &AppState,
-    h: &HeaderMap,
-    info: Option<&ClientInfo>,
-    msg: &str,
-) -> Response {
+fn sign_out_redirect(st: &AppState, h: &HeaderMap, info: Option<&ClientInfo>, msg: &str) -> Response {
     let Some(oidc) = &st.app.oidc else {
         return login_redirect(h, msg);
     };
     let origin = public_origin(st, info);
-    let path = url::Url::parse(&st.app.config.auth.logout_url)
-        .map(|u| u.path().to_string())
-        .unwrap_or_else(|_| "/".into());
+    let path = url::Url::parse(&st.app.config.auth.logout_url).map(|u| u.path().to_string()).unwrap_or_else(|_| "/".into());
     let return_to = format!("{origin}{path}?m={msg}");
     redirect(h, &oidc.logout_url(&return_to))
 }
 
 pub async fn start_demo(State(st): State<AppState>, req: Request) -> Response {
     let h = req.headers().clone();
-    let c = Ctx {
-        path: req.uri().path().into(),
-        method: req.method().clone(),
-        headers: h.clone(),
-        theme: theme_cookie(&h),
-    };
+    let c = Ctx { path: req.uri().path().into(), method: req.method().clone(), headers: h.clone(), theme: theme_cookie(&h) };
     let p = match demo::create(&st.app.profiles, &st.app.goals).await {
         Ok(p) => p,
         Err(e) => return c.fail(e),
     };
     adopt_theme(&st, &h, p.id).await;
-    start_session(&st, &h, p.id, redirect(&h, "/?flash=Demo+profile+ready"))
-        .await
-        .unwrap_or_else(|e| c.fail(e))
+    start_session(&st, &h, p.id, redirect(&h, "/?flash=Demo+profile+ready")).await.unwrap_or_else(|e| c.fail(e))
 }
 
-pub async fn start_profile(
-    State(st): State<AppState>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let c = Ctx {
-        path: "/start".into(),
-        method: axum::http::Method::POST,
-        headers: headers.clone(),
-        theme: theme_cookie(&headers),
-    };
+pub async fn start_profile(State(st): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
+    let c = Ctx { path: "/start".into(), method: axum::http::Method::POST, headers: headers.clone(), theme: theme_cookie(&headers) };
     let f = form(&body);
-    let p = match st
-        .app
-        .profiles
-        .create(
-            Input {
-                display_name: f.get("display_name").into(),
-                ..Default::default()
-            },
-            false,
-        )
-        .await
-    {
+    let p = match st.app.profiles.create(Input { display_name: f.get("display_name").into(), ..Default::default() }, false).await {
         Ok(p) => p,
         Err(e) => return c.fail(e),
     };
     adopt_theme(&st, &headers, p.id).await;
-    start_session(
-        &st,
-        &headers,
-        p.id,
-        redirect(&headers, "/skills?flash=Profile+created.+Add+your+skills"),
-    )
-    .await
-    .unwrap_or_else(|e| c.fail(e))
+    start_session(&st, &headers, p.id, redirect(&headers, "/skills?flash=Profile+created.+Add+your+skills")).await.unwrap_or_else(|e| c.fail(e))
 }
 
 /// Stores the theme on the profile (signed in) and in a cookie (signed-out pages).
 pub async fn set_theme(State(st): State<AppState>, req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let body = axum::body::to_bytes(body, crate::web::MAX_BODY)
-        .await
-        .unwrap_or_default();
+    let body = axum::body::to_bytes(body, crate::web::MAX_BODY).await.unwrap_or_default();
     let t = form(&body).get("theme").to_string();
     let c = super::ctx(&parts);
     if !profile::valid_theme(&t) {
@@ -402,16 +285,7 @@ pub async fn set_theme(State(st): State<AppState>, req: Request) -> Response {
         }
     }
     let mut r = crate::web::respond::back(&parts.headers, "/", "");
-    r.headers_mut().append(
-        header::SET_COOKIE,
-        set_cookie(
-            &st.app.config.session,
-            THEME_COOKIE,
-            &t,
-            365 * 24 * 3600,
-            true,
-        ),
-    );
+    r.headers_mut().append(header::SET_COOKIE, set_cookie(&st.app.config.session, THEME_COOKIE, &t, 365 * 24 * 3600, true));
     r
 }
 
@@ -424,10 +298,7 @@ pub async fn delete_profile(r: Req, info: axum::Extension<ClientInfo>, body: Byt
         return r.fail(e);
     }
     let mut res = sign_out_redirect(&r.st, &r.ctx.headers, Some(&info.0), "deleted");
-    res.headers_mut().append(
-        header::SET_COOKIE,
-        clear_cookie(&r.app().config.session, SESSION_COOKIE),
-    );
+    res.headers_mut().append(header::SET_COOKIE, clear_cookie(&r.app().config.session, SESSION_COOKIE));
     res
 }
 
@@ -452,52 +323,26 @@ pub async fn reset_demo(r: Req) -> Response {
         }
     }
     let to = redirect(&r.ctx.headers, "/?flash=Demo+profile+reset");
-    start_session(&r.st, &r.ctx.headers, p.id, to)
-        .await
-        .unwrap_or_else(|e| r.fail(e))
+    start_session(&r.st, &r.ctx.headers, p.id, to).await.unwrap_or_else(|e| r.fail(e))
 }
 
-pub async fn shared_roadmap(
-    State(st): State<AppState>,
-    axum::extract::Path(token): axum::extract::Path<String>,
-    headers: HeaderMap,
-) -> Response {
+pub async fn shared_roadmap(State(st): State<AppState>, axum::extract::Path(token): axum::extract::Path<String>, headers: HeaderMap) -> Response {
     let theme = theme_cookie(&headers);
     let Ok((owner, show_name)) = st.app.shares.resolve(&token).await else {
-        return crate::web::respond::error_page(
-            &theme,
-            StatusCode::NOT_FOUND,
-            "This share link does not exist or was revoked.",
-        );
+        return crate::web::respond::error_page(&theme, StatusCode::NOT_FOUND, "This share link does not exist or was revoked.");
     };
     let path = match st.app.roadmaps.active(owner).await {
         Ok(p) => p,
         Err(AppError::NotFound) => {
-            return crate::web::respond::error_page(
-                &theme,
-                StatusCode::NOT_FOUND,
-                "This learner has no active roadmap right now.",
-            );
+            return crate::web::respond::error_page(&theme, StatusCode::NOT_FOUND, "This learner has no active roadmap right now.");
         }
         Err(e) => {
             let (code, msg) = crate::web::respond::status_for(&e, "/share");
             return crate::web::respond::error_page(&theme, code, &msg);
         }
     };
-    let name = if show_name {
-        st.app
-            .profiles
-            .get(owner)
-            .await
-            .map(|p| p.display_name)
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
-    html(
-        StatusCode::OK,
-        views::roadmap::shared_roadmap(&theme, &path, &name),
-    )
+    let name = if show_name { st.app.profiles.get(owner).await.map(|p| p.display_name).unwrap_or_default() } else { String::new() };
+    html(StatusCode::OK, views::roadmap::shared_roadmap(&theme, &path, &name))
 }
 
 #[cfg(test)]
@@ -506,11 +351,7 @@ mod tests {
 
     #[test]
     fn display_names_avoid_emails() {
-        let id = |name: &str, email: &str| Identity {
-            name: name.into(),
-            email: email.into(),
-            ..Default::default()
-        };
+        let id = |name: &str, email: &str| Identity { name: name.into(), email: email.into(), ..Default::default() };
         assert_eq!(display_name(&id("Ada Lovelace", "a@b.c")), "Ada Lovelace");
         assert_eq!(display_name(&id("ada@b.c", "ada@b.c")), "ada");
         assert_eq!(display_name(&id("", "")), "Developer");

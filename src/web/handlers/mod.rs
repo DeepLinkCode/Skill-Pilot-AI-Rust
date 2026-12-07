@@ -39,33 +39,17 @@ impl FromRequestParts<AppState> for Req {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, st: &AppState) -> Result<Self, Self::Rejection> {
-        let uid = parts
-            .extensions
-            .get::<CurrentUser>()
-            .map(|u| u.id)
-            .ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
-        Ok(Req {
-            st: st.clone(),
-            uid,
-            ctx: ctx(parts),
-            uri: parts.uri.clone(),
-        })
+        let uid = parts.extensions.get::<CurrentUser>().map(|u| u.id).ok_or_else(|| StatusCode::UNAUTHORIZED.into_response())?;
+        Ok(Req { st: st.clone(), uid, ctx: ctx(parts), uri: parts.uri.clone() })
     }
 }
 
 pub fn ctx(parts: &Parts) -> Ctx {
-    Ctx {
-        path: parts.uri.path().to_string(),
-        method: parts.method.clone(),
-        headers: parts.headers.clone(),
-        theme: theme_cookie(&parts.headers),
-    }
+    Ctx { path: parts.uri.path().to_string(), method: parts.method.clone(), headers: parts.headers.clone(), theme: theme_cookie(&parts.headers) }
 }
 
 pub fn theme_cookie(h: &HeaderMap) -> String {
-    cookie(h, THEME_COOKIE)
-        .filter(|t| crate::profile::valid_theme(t))
-        .unwrap_or_else(|| "system".into())
+    cookie(h, THEME_COOKIE).filter(|t| crate::profile::valid_theme(t)).unwrap_or_else(|| "system".into())
 }
 
 impl Req {
@@ -122,11 +106,7 @@ impl Req {
 
     /// HTMX: the fragment with a toast. Plain forms: back to the referring page with a flash.
     pub fn after(&self, fallback: &str, msg: &str, fragment: Response) -> Response {
-        if self.htmx() {
-            with_toast(fragment, msg)
-        } else {
-            super::respond::back(&self.ctx.headers, fallback, msg)
-        }
+        if self.htmx() { with_toast(fragment, msg) } else { super::respond::back(&self.ctx.headers, fallback, msg) }
     }
 }
 
@@ -135,20 +115,11 @@ pub fn truncate(s: &str, n: usize) -> String {
 }
 
 pub fn query_param(uri: &Uri, key: &str) -> String {
-    uri.query()
-        .and_then(|q| {
-            url::form_urlencoded::parse(q.as_bytes())
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.into_owned())
-        })
-        .unwrap_or_default()
+    uri.query().and_then(|q| url::form_urlencoded::parse(q.as_bytes()).find(|(k, _)| k == key).map(|(_, v)| v.into_owned())).unwrap_or_default()
 }
 
 pub fn path_id(s: &str) -> AppResult<i64> {
-    s.parse::<i64>()
-        .ok()
-        .filter(|v| *v > 0)
-        .ok_or(AppError::NotFound)
+    s.parse::<i64>().ok().filter(|v| *v > 0).ok_or(AppError::NotFound)
 }
 
 pub fn form(body: &Bytes) -> Form {
@@ -156,11 +127,7 @@ pub fn form(body: &Bytes) -> Form {
 }
 
 pub fn asset(content_type: &'static str, body: &'static [u8]) -> Response {
-    (
-        [(header::CONTENT_TYPE, HeaderValue::from_static(content_type))],
-        body,
-    )
-        .into_response()
+    ([(header::CONTENT_TYPE, HeaderValue::from_static(content_type))], body).into_response()
 }
 
 pub fn ok_html(m: maud::Markup) -> Response {
@@ -168,40 +135,17 @@ pub fn ok_html(m: maud::Markup) -> Response {
 }
 
 pub async fn health(State(st): State<AppState>) -> Response {
-    let ok = tokio::time::timeout(
-        Duration::from_secs(2),
-        sqlx::query("SELECT 1").execute(&st.app.pool),
-    )
-    .await
-    .map(|r| r.is_ok())
-    .unwrap_or(false);
+    let ok = tokio::time::timeout(Duration::from_secs(2), sqlx::query("SELECT 1").execute(&st.app.pool)).await.map(|r| r.is_ok()).unwrap_or(false);
     if !ok {
         tracing::error!("health: database ping failed");
     }
-    let (code, status, db) = if ok {
-        (StatusCode::OK, "ok", "ok")
-    } else {
-        (StatusCode::SERVICE_UNAVAILABLE, "degraded", "unavailable")
-    };
-    (
-        code,
-        [(header::CACHE_CONTROL, "no-store")],
-        axum::Json(serde_json::json!({ "status": status, "database": db })),
-    )
-        .into_response()
+    let (code, status, db) = if ok { (StatusCode::OK, "ok", "ok") } else { (StatusCode::SERVICE_UNAVAILABLE, "degraded", "unavailable") };
+    (code, [(header::CACHE_CONTROL, "no-store")], axum::Json(serde_json::json!({ "status": status, "database": db }))).into_response()
 }
 
 pub async fn not_found(uri: Uri, headers: HeaderMap) -> Response {
     if is_api(uri.path()) {
-        return (
-            StatusCode::NOT_FOUND,
-            axum::Json(serde_json::json!({ "error": "Not found." })),
-        )
-            .into_response();
+        return (StatusCode::NOT_FOUND, axum::Json(serde_json::json!({ "error": "Not found." }))).into_response();
     }
-    error_page(
-        &theme_cookie(&headers),
-        StatusCode::NOT_FOUND,
-        "The page you are looking for does not exist.",
-    )
+    error_page(&theme_cookie(&headers), StatusCode::NOT_FOUND, "The page you are looking for does not exist.")
 }

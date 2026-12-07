@@ -157,13 +157,7 @@ pub fn events_list(events: &[Event]) -> Markup {
 
 // ---- My Skills ----
 
-pub fn skills_page(
-    c: &Chrome,
-    profile: &Profile,
-    list: &[UserSkill],
-    g: &Graph,
-    errs: &HashMap<String, String>,
-) -> Markup {
+pub fn skills_page(c: &Chrome, profile: &Profile, list: &[UserSkill], g: &Graph, errs: &HashMap<String, String>) -> Markup {
     layout(
         c,
         html! {
@@ -181,11 +175,7 @@ pub fn skills_page(
 }
 
 fn source_label(s: &str) -> &'static str {
-    if s == "milestone" {
-        "from milestone"
-    } else {
-        "self-reported"
-    }
+    if s == "milestone" { "from milestone" } else { "self-reported" }
 }
 
 pub fn skill_table(list: &[UserSkill]) -> Markup {
@@ -450,10 +440,7 @@ fn goal_card(d: &IntelData) -> Markup {
 }
 
 fn required_by_names(r: &GapResult, ids: &[i32]) -> String {
-    ids.iter()
-        .filter_map(|id| r.item(*id).map(|i| i.name.clone()))
-        .collect::<Vec<_>>()
-        .join(", ")
+    ids.iter().filter_map(|id| r.item(*id).map(|i| i.name.clone())).collect::<Vec<_>>().join(", ")
 }
 
 fn gap_panel(d: &IntelData) -> Markup {

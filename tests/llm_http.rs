@@ -17,18 +17,11 @@ async fn serve(app: Router) -> String {
 }
 
 fn tuning() -> Tuning {
-    Tuning {
-        timeout: Duration::from_secs(2),
-        max_retries: 2,
-        base_backoff: Duration::from_millis(5),
-    }
+    Tuning { timeout: Duration::from_secs(2), max_retries: 2, base_backoff: Duration::from_millis(5) }
 }
 
 fn req() -> Request {
-    Request {
-        messages: vec![Message::new(Role::User, "hi")],
-        ..Default::default()
-    }
+    Request { messages: vec![Message::new(Role::User, "hi")], ..Default::default() }
 }
 
 #[tokio::test]
@@ -50,13 +43,7 @@ async fn openai_retries_transient_then_succeeds_and_sends_bearer() {
     );
     let base = serve(app).await;
     let p = OpenAi::new(
-        OpenAiConfig {
-            base_url: base,
-            api_key: "sk-test".into(),
-            model: "m1".into(),
-            fallback_models: vec![],
-            tuning: tuning(),
-        },
+        OpenAiConfig { base_url: base, api_key: "sk-test".into(), model: "m1".into(), fallback_models: vec![], tuning: tuning() },
         reqwest::Client::new(),
     );
     let r = p.generate(req()).await.unwrap();
@@ -73,29 +60,15 @@ async fn openai_auth_error_is_not_retried_and_hides_key() {
         "/v1/chat/completions",
         post(move || {
             h.fetch_add(1, Ordering::SeqCst);
-            async {
-                (
-                    StatusCode::UNAUTHORIZED,
-                    "{\"error\":{\"message\":\"invalid key\"}}",
-                )
-            }
+            async { (StatusCode::UNAUTHORIZED, "{\"error\":{\"message\":\"invalid key\"}}") }
         }),
     );
     let p = OpenAi::new(
-        OpenAiConfig {
-            base_url: serve(app).await,
-            api_key: "sk-secret".into(),
-            model: "m".into(),
-            fallback_models: vec![],
-            tuning: tuning(),
-        },
+        OpenAiConfig { base_url: serve(app).await, api_key: "sk-secret".into(), model: "m".into(), fallback_models: vec![], tuning: tuning() },
         reqwest::Client::new(),
     );
     let e = p.generate(req()).await.unwrap_err();
-    assert_eq!(
-        (e.kind, e.status, hits.load(Ordering::SeqCst)),
-        (Kind::Auth, 401, 1)
-    );
+    assert_eq!((e.kind, e.status, hits.load(Ordering::SeqCst)), (Kind::Auth, 401, 1));
     assert!(!e.to_string().contains("sk-secret"));
     assert!(!p.name().contains("sk-secret"));
 }
@@ -108,26 +81,16 @@ async fn openai_moves_to_fallback_model_when_primary_is_down() {
             if body.contains("\"model\":\"primary\"") {
                 (StatusCode::SERVICE_UNAVAILABLE, "down".to_string()).into_response()
             } else {
-                axum::Json(serde_json::json!({"choices":[{"message":{"content":"from fallback"}}]}))
-                    .into_response()
+                axum::Json(serde_json::json!({"choices":[{"message":{"content":"from fallback"}}]})).into_response()
             }
         }),
     );
     let p = OpenAi::new(
-        OpenAiConfig {
-            base_url: serve(app).await,
-            api_key: String::new(),
-            model: "primary".into(),
-            fallback_models: vec!["backup".into()],
-            tuning: tuning(),
-        },
+        OpenAiConfig { base_url: serve(app).await, api_key: String::new(), model: "primary".into(), fallback_models: vec!["backup".into()], tuning: tuning() },
         reqwest::Client::new(),
     );
     let r = p.generate(req()).await.unwrap();
-    assert_eq!(
-        (r.content.as_str(), r.model.as_str()),
-        ("from fallback", "backup")
-    );
+    assert_eq!((r.content.as_str(), r.model.as_str()), ("from fallback", "backup"));
 }
 
 #[tokio::test]
@@ -143,13 +106,7 @@ async fn openai_timeout_is_classified() {
     t.timeout = Duration::from_millis(200);
     t.max_retries = 0;
     let p = OpenAi::new(
-        OpenAiConfig {
-            base_url: serve(app).await,
-            api_key: String::new(),
-            model: "m".into(),
-            fallback_models: vec![],
-            tuning: t,
-        },
+        OpenAiConfig { base_url: serve(app).await, api_key: String::new(), model: "m".into(), fallback_models: vec![], tuning: t },
         reqwest::Client::new(),
     );
     assert_eq!(p.generate(req()).await.unwrap_err().kind, Kind::Timeout);
@@ -173,15 +130,8 @@ async fn anthropic_maps_tool_use_and_overload() {
             }
         }),
     );
-    let p = Anthropic::new(
-        AnthropicConfig {
-            base_url: serve(app).await,
-            api_key: "ak".into(),
-            model: "claude".into(),
-            tuning: tuning(),
-        },
-        reqwest::Client::new(),
-    );
+    let p =
+        Anthropic::new(AnthropicConfig { base_url: serve(app).await, api_key: "ak".into(), model: "claude".into(), tuning: tuning() }, reqwest::Client::new());
     let r = p.generate(req()).await.unwrap();
     assert_eq!(hits.load(Ordering::SeqCst), 2);
     assert_eq!(r.tool_calls[0].name, "get_progress");

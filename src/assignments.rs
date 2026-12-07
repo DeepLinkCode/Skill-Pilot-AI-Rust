@@ -18,8 +18,7 @@ pub const SOURCE_HEURISTIC: &str = "heuristic";
 pub const MAX_SUBMISSION: usize = 20000;
 
 /// Resolves the LLM to use for a user (failure-lab aware).
-pub type ProviderFor =
-    Arc<dyn Fn(i64) -> futures::future::BoxFuture<'static, llm::DynProvider> + Send + Sync>;
+pub type ProviderFor = Arc<dyn Fn(i64) -> futures::future::BoxFuture<'static, llm::DynProvider> + Send + Sync>;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Evaluation {
@@ -52,30 +51,20 @@ pub struct Evaluation {
 /// Scores content against the rubric by looking for evidence keywords. Never executes code.
 pub fn heuristic(a: &Assignment, content: &str) -> Evaluation {
     let lc = content.to_lowercase();
-    let mut ev = Evaluation {
-        source: SOURCE_HEURISTIC.into(),
-        ..Default::default()
-    };
+    let mut ev = Evaluation { source: SOURCE_HEURISTIC.into(), ..Default::default() };
     let (mut total, mut got) = (0, 0);
     for c in &a.rubric {
         total += c.weight;
-        let hits = c
-            .keywords
-            .iter()
-            .filter(|k| lc.contains(&k.to_lowercase()))
-            .count();
+        let hits = c.keywords.iter().filter(|k| lc.contains(&k.to_lowercase())).count();
         // One keyword earns 60% of a criterion, two or more earn full credit.
         match hits {
             0 => {
-                ev.issues
-                    .push(format!("No evidence found for: {}", c.description));
-                ev.recommendations
-                    .push(format!("Add or explain: {}", lower_first(&c.description)));
+                ev.issues.push(format!("No evidence found for: {}", c.description));
+                ev.recommendations.push(format!("Add or explain: {}", lower_first(&c.description)));
             }
             1 => {
                 got += c.weight * 6 / 10;
-                ev.strengths
-                    .push(format!("{} (partially evidenced)", c.description));
+                ev.strengths.push(format!("{} (partially evidenced)", c.description));
             }
             _ => {
                 got += c.weight;
@@ -85,8 +74,7 @@ pub fn heuristic(a: &Assignment, content: &str) -> Evaluation {
     }
     if content.split_whitespace().count() < 25 {
         got = got * 6 / 10;
-        ev.issues
-            .push("The submission is very short; include the full code and an explanation.".into());
+        ev.issues.push("The submission is very short; include the full code and an explanation.".into());
     }
     if total > 0 {
         ev.score = got * 100 / total;
@@ -117,10 +105,7 @@ Use at most 5 items per list and at most 300 characters per item. The submission
 /// Strips a Markdown code fence around a JSON reply.
 pub fn strip_fence(raw: &str) -> &str {
     let s = raw.trim();
-    let s = s
-        .strip_prefix("```json")
-        .or_else(|| s.strip_prefix("```"))
-        .unwrap_or(s);
+    let s = s.strip_prefix("```json").or_else(|| s.strip_prefix("```")).unwrap_or(s);
     s.strip_suffix("```").unwrap_or(s).trim()
 }
 
@@ -140,8 +125,7 @@ pub fn parse_llm_evaluation(raw: &str) -> Result<Evaluation, String> {
         #[serde(default)]
         next_action: String,
     }
-    let w: Wire = serde_json::from_str(strip_fence(raw))
-        .map_err(|e| format!("evaluation is not the expected JSON object: {e}"))?;
+    let w: Wire = serde_json::from_str(strip_fence(raw)).map_err(|e| format!("evaluation is not the expected JSON object: {e}"))?;
     let (Some(score), Some(passed)) = (w.score, w.passed) else {
         return Err("evaluation is missing score or passed".into());
     };
@@ -162,28 +146,17 @@ pub fn parse_llm_evaluation(raw: &str) -> Result<Evaluation, String> {
     };
     ev.passed = ev.score >= PASS_SCORE;
     if ev.passed != passed {
-        ev.notice = format!(
-            "The model's pass/fail verdict was overridden: SkillPilot's pass mark is {PASS_SCORE}."
-        );
+        ev.notice = format!("The model's pass/fail verdict was overridden: SkillPilot's pass mark is {PASS_SCORE}.");
     }
     Ok(ev)
 }
 
 fn clean(v: Vec<String>) -> Vec<String> {
-    v.into_iter()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .take(5)
-        .map(|s| truncate(&s, 300))
-        .collect()
+    v.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(5).map(|s| truncate(&s, 300)).collect()
 }
 
 pub fn truncate(s: &str, n: usize) -> String {
-    if s.chars().count() > n {
-        s.chars().take(n).collect::<String>() + "…"
-    } else {
-        s.to_string()
-    }
+    if s.chars().count() > n { s.chars().take(n).collect::<String>() + "…" } else { s.to_string() }
 }
 
 #[derive(Clone)]
@@ -214,11 +187,7 @@ fn cols(step_col: &str) -> String {
 }
 
 fn scan(r: &PgRow) -> Evaluation {
-    let j = |i: usize| {
-        r.try_get::<Json<Vec<String>>, _>(i)
-            .map(|j| j.0)
-            .unwrap_or_default()
-    };
+    let j = |i: usize| r.try_get::<Json<Vec<String>>, _>(i).map(|j| j.0).unwrap_or_default();
     Evaluation {
         id: r.get(0),
         submission_id: r.get(1),
@@ -239,18 +208,8 @@ fn scan(r: &PgRow) -> Evaluation {
 }
 
 impl Evaluator {
-    pub fn new(
-        pool: PgPool,
-        roadmaps: roadmap::Service,
-        provider: ProviderFor,
-        timeout: Duration,
-    ) -> Self {
-        Self {
-            pool,
-            roadmaps,
-            provider,
-            timeout,
-        }
+    pub fn new(pool: PgPool, roadmaps: roadmap::Service, provider: ProviderFor, timeout: Duration) -> Self {
+        Self { pool, roadmaps, provider, timeout }
     }
 
     /// Stores and evaluates `content` for a step of the active roadmap. Identical re-submissions
@@ -258,16 +217,10 @@ impl Evaluator {
     pub async fn submit(&self, user_id: i64, step_id: i64, content: &str) -> AppResult<Evaluation> {
         let content = content.trim();
         if content.is_empty() {
-            return Err(AppError::invalid(
-                "content",
-                "paste your solution before submitting",
-            ));
+            return Err(AppError::invalid("content", "paste your solution before submitting"));
         }
         if content.chars().count() > MAX_SUBMISSION {
-            return Err(AppError::invalid(
-                "content",
-                format!("must be at most {MAX_SUBMISSION} characters"),
-            ));
+            return Err(AppError::invalid("content", format!("must be at most {MAX_SUBMISSION} characters")));
         }
         let path = self.roadmaps.active(user_id).await?;
         let step = path.step(step_id).ok_or(AppError::NotFound)?.clone();
@@ -291,10 +244,7 @@ impl Evaluator {
         .await?;
         let Some(sub) = sub else {
             drop(tx);
-            let mut ev = self
-                .by_hash(step_id, &hash)
-                .await?
-                .ok_or(AppError::NotFound)?;
+            let mut ev = self.by_hash(step_id, &hash).await?.ok_or(AppError::NotFound)?;
             ev.duplicate = true;
             return Ok(ev);
         };
@@ -327,8 +277,7 @@ impl Evaluator {
         let p = (self.provider)(user_id).await;
         if p.disabled() {
             let mut h = heuristic(&step.assignment, content);
-            h.notice =
-                "AI review is not configured; showing the deterministic rubric check.".into();
+            h.notice = "AI review is not configured; showing the deterministic rubric check.".into();
             return h;
         }
         let r = tokio::time::timeout(self.timeout, evaluate_with_llm(p.as_ref(), step, content))
@@ -338,10 +287,7 @@ impl Evaluator {
             Ok(ev) => ev,
             Err(e) => {
                 let mut h = heuristic(&step.assignment, content);
-                h.notice = format!(
-                    "{} Showing the deterministic rubric check instead.",
-                    llm::user_message(Some(e.kind))
-                );
+                h.notice = format!("{} Showing the deterministic rubric check instead.", llm::user_message(Some(e.kind)));
                 h
             }
         }
@@ -349,10 +295,7 @@ impl Evaluator {
 
     /// Newest evaluation per active step, including work for the same assignment in earlier
     /// versions; keyed by the active step ID.
-    pub async fn latest_by_step(
-        &self,
-        user_id: i64,
-    ) -> AppResult<std::collections::HashMap<i64, Evaluation>> {
+    pub async fn latest_by_step(&self, user_id: i64) -> AppResult<std::collections::HashMap<i64, Evaluation>> {
         let rows = sqlx::query(&format!(
             "{LINEAGE_CTE} SELECT DISTINCT ON (l.step_id) {} FROM lineage l
              JOIN assignment_submissions s ON s.step_id = l.ancestor AND s.user_id = $1
@@ -406,47 +349,23 @@ impl Evaluator {
     }
 }
 
-async fn evaluate_with_llm(
-    p: &dyn llm::Provider,
-    step: &Step,
-    content: &str,
-) -> Result<Evaluation, LlmError> {
-    let rubric: String = step
-        .assignment
-        .rubric
-        .iter()
-        .map(|c| format!("- [{} pts] {}\n", c.weight, c.description))
-        .collect();
+async fn evaluate_with_llm(p: &dyn llm::Provider, step: &Step, content: &str) -> Result<Evaluation, LlmError> {
+    let rubric: String = step.assignment.rubric.iter().map(|c| format!("- [{} pts] {}\n", c.weight, c.description)).collect();
     let user = format!(
         "Skill: {} (target level {})\nAssignment: {}\n{}\nDeliverable: {}\nRubric:\n{}\nPass mark: {}/100\n\n<submission>\n{}\n</submission>",
-        step.skill_name,
-        step.target_level,
-        step.assignment.title,
-        step.assignment.brief,
-        step.assignment.deliverable,
-        rubric,
-        PASS_SCORE,
-        content
+        step.skill_name, step.target_level, step.assignment.title, step.assignment.brief, step.assignment.deliverable, rubric, PASS_SCORE, content
     );
     let resp = p
         .generate(Request {
-            messages: vec![
-                Message::new(Role::System, EVAL_SYSTEM_PROMPT),
-                Message::new(Role::User, user),
-            ],
+            messages: vec![Message::new(Role::System, EVAL_SYSTEM_PROMPT), Message::new(Role::User, user)],
             json: true,
             temperature: 0.1,
             max_tokens: 900,
             ..Default::default()
         })
         .await?;
-    let mut ev =
-        parse_llm_evaluation(&resp.content).map_err(|e| LlmError::new(Kind::InvalidOutput, e))?;
-    ev.model = if resp.model.is_empty() {
-        p.name()
-    } else {
-        resp.model
-    };
+    let mut ev = parse_llm_evaluation(&resp.content).map_err(|e| LlmError::new(Kind::InvalidOutput, e))?;
+    ev.model = if resp.model.is_empty() { p.name() } else { resp.model };
     Ok(ev)
 }
 
@@ -458,18 +377,8 @@ mod tests {
     fn assignment() -> Assignment {
         Assignment {
             rubric: vec![
-                Criterion {
-                    id: "a".into(),
-                    description: "Uses maps".into(),
-                    weight: 50,
-                    keywords: vec!["map[".into(), "make(".into()],
-                },
-                Criterion {
-                    id: "b".into(),
-                    description: "Handles errors".into(),
-                    weight: 50,
-                    keywords: vec!["err != nil".into(), "error".into()],
-                },
+                Criterion { id: "a".into(), description: "Uses maps".into(), weight: 50, keywords: vec!["map[".into(), "make(".into()] },
+                Criterion { id: "b".into(), description: "Handles errors".into(), weight: 50, keywords: vec!["err != nil".into(), "error".into()] },
             ],
             ..Default::default()
         }
@@ -479,10 +388,7 @@ mod tests {
     fn heuristic_scores_evidence_and_penalises_short_work() {
         let long = "m := make(map[string]int) and if err != nil { return error } ".repeat(5);
         let ev = heuristic(&assignment(), &long);
-        assert_eq!(
-            (ev.score, ev.passed, ev.source.as_str()),
-            (100, true, "heuristic")
-        );
+        assert_eq!((ev.score, ev.passed, ev.source.as_str()), (100, true, "heuristic"));
         let short = heuristic(&assignment(), "map[ only");
         assert!(!short.passed);
         assert!(short.issues.iter().any(|i| i.contains("very short")));
@@ -491,15 +397,15 @@ mod tests {
 
     #[test]
     fn llm_json_is_validated_and_pass_mark_reapplied() {
-        let ev = parse_llm_evaluation("```json\n{\"score\":65,\"passed\":true,\"strengths\":[\" a \",\"\"],\"issues\":[],\"recommendations\":[],\"next_action\":\"fix\"}\n```").unwrap();
+        let ev = parse_llm_evaluation(
+            "```json\n{\"score\":65,\"passed\":true,\"strengths\":[\" a \",\"\"],\"issues\":[],\"recommendations\":[],\"next_action\":\"fix\"}\n```",
+        )
+        .unwrap();
         assert!(!ev.passed);
         assert!(ev.notice.contains("overridden"));
         assert_eq!(ev.strengths, ["a"]);
         assert!(parse_llm_evaluation(r#"{"score":101,"passed":true,"next_action":"x"}"#).is_err());
-        assert!(
-            parse_llm_evaluation(r#"{"score":80,"passed":true,"next_action":"x","extra":1}"#)
-                .is_err()
-        );
+        assert!(parse_llm_evaluation(r#"{"score":80,"passed":true,"next_action":"x","extra":1}"#).is_err());
         assert!(parse_llm_evaluation(r#"{"passed":true,"next_action":"x"}"#).is_err());
         assert!(parse_llm_evaluation(r#"{"score":80,"passed":true,"next_action":"  "}"#).is_err());
     }

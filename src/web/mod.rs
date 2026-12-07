@@ -53,37 +53,16 @@ fn asset_version() -> String {
 pub fn router(app: App) -> Router {
     let _ = views::layout::ASSET_VERSION.set(asset_version());
     let cfg = app.config.clone();
-    let st = AppState {
-        login_limit: Arc::new(RateLimiter::new(cfg.login_rate_per_minute)),
-        llm_limit: Arc::new(RateLimiter::new(cfg.llm_rate_per_minute)),
-        app,
-    };
-    let page_timeout = TimeoutLayer::with_status_code(
-        axum::http::StatusCode::GATEWAY_TIMEOUT,
-        Duration::from_secs(20),
-    );
-    let llm_timeout = TimeoutLayer::with_status_code(
-        axum::http::StatusCode::GATEWAY_TIMEOUT,
-        cfg.llm.timeout * 4 + Duration::from_secs(10),
-    );
+    let st =
+        AppState { login_limit: Arc::new(RateLimiter::new(cfg.login_rate_per_minute)), llm_limit: Arc::new(RateLimiter::new(cfg.llm_rate_per_minute)), app };
+    let page_timeout = TimeoutLayer::with_status_code(axum::http::StatusCode::GATEWAY_TIMEOUT, Duration::from_secs(20));
+    let llm_timeout = TimeoutLayer::with_status_code(axum::http::StatusCode::GATEWAY_TIMEOUT, cfg.llm.timeout * 4 + Duration::from_secs(10));
 
     let static_routes = Router::new()
-        .route(
-            "/static/js/htmx.min.js",
-            get(|| async { h::asset("text/javascript; charset=utf-8", HTMX_JS) }),
-        )
-        .route(
-            "/static/js/app.js",
-            get(|| async { h::asset("text/javascript; charset=utf-8", APP_JS) }),
-        )
-        .route(
-            "/static/css/app.css",
-            get(|| async { h::asset("text/css; charset=utf-8", APP_CSS) }),
-        )
-        .route(
-            "/static/img/logo.svg",
-            get(|| async { h::asset("image/svg+xml", LOGO_SVG) }),
-        )
+        .route("/static/js/htmx.min.js", get(|| async { h::asset("text/javascript; charset=utf-8", HTMX_JS) }))
+        .route("/static/js/app.js", get(|| async { h::asset("text/javascript; charset=utf-8", APP_JS) }))
+        .route("/static/css/app.css", get(|| async { h::asset("text/css; charset=utf-8", APP_CSS) }))
+        .route("/static/img/logo.svg", get(|| async { h::asset("image/svg+xml", LOGO_SVG) }))
         .layer(from_fn(middleware::cache_static));
 
     let share = Router::new()
@@ -96,9 +75,7 @@ pub fn router(app: App) -> Router {
     login_limited = if cfg.auth.mode == AuthMode::Auth0 {
         login_limited.route("/login", post(h::start_login))
     } else {
-        login_limited
-            .route("/demo", post(h::start_demo))
-            .route("/start", post(h::start_profile))
+        login_limited.route("/demo", post(h::start_demo)).route("/start", post(h::start_profile))
     };
     let mut public = Router::new()
         .route("/login", get(h::login_page))
@@ -109,10 +86,7 @@ pub fn router(app: App) -> Router {
         // The callback needs no limit: it only succeeds with a single-use state bound to this browser.
         public = public.route(&cfg.auth.callback_path, get(h::callback));
     }
-    let public = public
-        .layer(page_timeout)
-        .layer(from_fn(middleware::no_store))
-        .layer(from_fn_with_state(st.clone(), session::load));
+    let public = public.layer(page_timeout).layer(from_fn(middleware::no_store)).layer(from_fn_with_state(st.clone(), session::load));
 
     let pages = Router::new()
         .route("/", get(h::overview))
@@ -127,10 +101,7 @@ pub fn router(app: App) -> Router {
         .route("/goals/activate", post(h::activate_template))
         .route("/goals/switch", post(h::switch_goal))
         .route("/goals/{goal_id}/requirements", post(h::set_requirement))
-        .route(
-            "/goals/{goal_id}/requirements/{skill_id}/delete",
-            post(h::delete_requirement),
-        )
+        .route("/goals/{goal_id}/requirements/{skill_id}/delete", post(h::delete_requirement))
         .route("/roadmap", get(h::roadmap_page))
         .route("/roadmap/build", post(h::build_roadmap))
         .route("/roadmap/export.md", get(h::export_markdown))
@@ -144,19 +115,13 @@ pub fn router(app: App) -> Router {
         .route("/library", get(h::library_page))
         .route("/mentor", get(h::mentor_page))
         .route("/mentor/clear", post(h::clear_mentor))
-        .route(
-            "/mentor/actions/{action_id}/approve",
-            post(h::approve_action),
-        )
+        .route("/mentor/actions/{action_id}/approve", post(h::approve_action))
         .route("/mentor/actions/{action_id}/reject", post(h::reject_action))
         .route("/settings", get(h::settings_page))
         .route("/settings/simulate", post(h::set_failure_mode))
         .route("/settings/ai", get(h::ai_settings_page))
         .route("/settings/ai/providers", post(h::save_ai_provider))
-        .route(
-            "/settings/ai/providers/{provider_id}/delete",
-            post(h::delete_ai_provider),
-        )
+        .route("/settings/ai/providers/{provider_id}/delete", post(h::delete_ai_provider))
         .route("/settings/ai/chain", post(h::save_ai_chain))
         .route("/settings/demo-reset", post(h::reset_demo))
         .route("/api/v1/profile", get(h::api_profile))
@@ -171,10 +136,7 @@ pub fn router(app: App) -> Router {
         .route("/api/v1/mentor", post(h::api_mentor))
         .route("/steps/{step_id}/submit", post(h::submit_assignment))
         .route("/library/{step_id}/guide", post(h::generate_guide))
-        .route(
-            "/settings/ai/providers/{provider_id}/models",
-            post(h::ai_models),
-        )
+        .route("/settings/ai/providers/{provider_id}/models", post(h::ai_models))
         .route("/settings/ai/test", post(h::test_ai_model))
         .layer(from_fn_with_state(st.clone(), middleware::llm_limit))
         .layer(llm_timeout);

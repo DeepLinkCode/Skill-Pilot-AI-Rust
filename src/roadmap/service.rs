@@ -8,9 +8,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool, Row, postgres::PgRow, types::Json};
 
 use super::content::{Assignment, Content, Prefs};
-use super::plan::{
-    Change, PrevStep, Status, Summary, TransitionError, check_transition, plan, replan,
-};
+use super::plan::{Change, PrevStep, Status, Summary, TransitionError, check_transition, plan, replan};
 use crate::apperr::{AppError, AppResult};
 use crate::gaps::{GapResult, analyze};
 use crate::goals::{self, Goal};
@@ -110,10 +108,7 @@ impl Path {
 
     /// In-path prerequisite steps that are not yet done.
     pub fn pending_prereqs(&self, st: &Step) -> Vec<&Step> {
-        self.steps
-            .iter()
-            .filter(|o| st.prerequisites.contains(&o.skill_id) && !o.status.done())
-            .collect()
+        self.steps.iter().filter(|o| st.prerequisites.contains(&o.skill_id) && !o.status.done()).collect()
     }
 
     pub fn prereqs_done(&self, st: &Step) -> bool {
@@ -126,11 +121,7 @@ impl Path {
         self.steps
             .iter()
             .find(|s| s.status == Status::InProgress)
-            .or_else(|| {
-                self.steps
-                    .iter()
-                    .find(|s| s.status == Status::NotStarted && self.prereqs_done(s))
-            })
+            .or_else(|| self.steps.iter().find(|s| s.status == Status::NotStarted && self.prereqs_done(s)))
     }
 }
 
@@ -173,11 +164,7 @@ pub struct TransitionResult {
 
 /// Fingerprint of the goal definition a roadmap was planned from.
 pub fn inputs_hash(goal: &Goal) -> String {
-    let mut reqs: Vec<_> = goal
-        .requirements
-        .iter()
-        .map(|r| (r.skill_id, r.target.0))
-        .collect();
+    let mut reqs: Vec<_> = goal.requirements.iter().map(|r| (r.skill_id, r.target.0)).collect();
     reqs.sort_unstable();
     let mut s = goal.id.to_string();
     for (id, t) in reqs {
@@ -194,8 +181,7 @@ pub struct Service {
     goals: goals::Store,
 }
 
-const PATH_COLS: &str =
-    "id, goal_id, goal_title, version, status, reason, inputs_hash, change_summary, created_at";
+const PATH_COLS: &str = "id, goal_id, goal_title, version, status, reason, inputs_hash, change_summary, created_at";
 const STEP_COLS: &str = "st.id, st.path_id, st.position, st.skill_id, sk.name, st.title, st.description, st.objectives, \
     st.prerequisite_skills, st.from_level, st.target_level, st.estimated_hours, st.assignment, st.completion_criteria, \
     st.status, st.implied, st.carried_from, st.started_at, st.completed_at, st.updated_at";
@@ -245,42 +231,29 @@ fn scan_step(r: &PgRow) -> AppResult<Step> {
 }
 
 async fn load_steps(conn: &mut PgConnection, path_id: i64) -> AppResult<Vec<Step>> {
-    let rows = sqlx::query(&format!(
-        "SELECT {STEP_COLS} FROM learning_steps st JOIN skills sk ON sk.id = st.skill_id WHERE st.path_id = $1 ORDER BY st.position"
-    ))
-    .bind(path_id)
-    .fetch_all(conn)
-    .await?;
+    let rows =
+        sqlx::query(&format!("SELECT {STEP_COLS} FROM learning_steps st JOIN skills sk ON sk.id = st.skill_id WHERE st.path_id = $1 ORDER BY st.position"))
+            .bind(path_id)
+            .fetch_all(conn)
+            .await?;
     rows.iter().map(scan_step).collect()
 }
 
 async fn load_path(conn: &mut PgConnection, user_id: i64, path_id: i64) -> AppResult<Path> {
-    let r = sqlx::query(&format!(
-        "SELECT {PATH_COLS} FROM learning_paths WHERE id = $1 AND user_id = $2"
-    ))
-    .bind(path_id)
-    .bind(user_id)
-    .fetch_optional(&mut *conn)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let r = sqlx::query(&format!("SELECT {PATH_COLS} FROM learning_paths WHERE id = $1 AND user_id = $2"))
+        .bind(path_id)
+        .bind(user_id)
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(AppError::NotFound)?;
     let mut p = scan_path(&r);
     p.steps = load_steps(conn, path_id).await?;
     Ok(p)
 }
 
 impl Service {
-    pub fn new(
-        pool: PgPool,
-        graph: Arc<Graph>,
-        profiles: profile::Store,
-        goals: goals::Store,
-    ) -> Self {
-        Self {
-            pool,
-            graph,
-            profiles,
-            goals,
-        }
+    pub fn new(pool: PgPool, graph: Arc<Graph>, profiles: profile::Store, goals: goals::Store) -> Self {
+        Self { pool, graph, profiles, goals }
     }
 
     pub fn graph(&self) -> &Graph {
@@ -292,11 +265,7 @@ impl Service {
         let goal = self.goals.active(user_id).await?;
         let levels = self.profiles.levels(user_id).await?;
         let result = analyze(&self.graph, &levels, &goal.gap_requirements());
-        Ok(Analysis {
-            goal,
-            levels,
-            result,
-        })
+        Ok(Analysis { goal, levels, result })
     }
 
     /// Whether the active path was planned for a different goal definition.
@@ -313,31 +282,18 @@ impl Service {
         let prof = self.profiles.get(user_id).await?;
         let an = match self.analyze(user_id).await {
             Err(AppError::NotFound) => {
-                return Err(AppError::invalid(
-                    "goal",
-                    "select a goal before generating a roadmap",
-                ));
+                return Err(AppError::invalid("goal", "select a goal before generating a roadmap"));
             }
             other => other?,
         };
-        let prefs = Prefs {
-            learning_style: prof.learning_style,
-            hours_per_week: prof.hours_per_week,
-        };
+        let prefs = Prefs { learning_style: prof.learning_style, hours_per_week: prof.hours_per_week };
         let mut drafts = plan(&self.graph, &an.result, &prefs);
 
         let mut tx = self.pool.begin().await?;
         // Serialise concurrent rebuilds for the same user.
-        sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        let prev: Option<(i64, i32)> = sqlx::query_as(
-            "SELECT id, version FROM learning_paths WHERE user_id = $1 AND status = 'active'",
-        )
-        .bind(user_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+        sqlx::query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE").bind(user_id).execute(&mut *tx).await?;
+        let prev: Option<(i64, i32)> =
+            sqlx::query_as("SELECT id, version FROM learning_paths WHERE user_id = $1 AND status = 'active'").bind(user_id).fetch_optional(&mut *tx).await?;
         let mut sum = Summary::default();
         let mut version = 0;
         if let Some((prev_id, v)) = prev {
@@ -357,27 +313,12 @@ impl Service {
                 })
                 .collect();
             (drafts, sum) = replan(&self.graph, drafts, &ps, &prefs);
-            sqlx::query("UPDATE learning_paths SET status = 'superseded' WHERE id = $1")
-                .bind(prev_id)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query("UPDATE learning_paths SET status = 'superseded' WHERE id = $1").bind(prev_id).execute(&mut *tx).await?;
         } else {
-            sum.added = drafts
-                .iter()
-                .map(|d| Change {
-                    skill_id: d.skill_id,
-                    name: self.graph.name(d.skill_id),
-                    note: "initial plan".into(),
-                })
-                .collect();
+            sum.added = drafts.iter().map(|d| Change { skill_id: d.skill_id, name: self.graph.name(d.skill_id), note: "initial plan".into() }).collect();
         }
         if version == 0 {
-            version = sqlx::query_scalar(
-                "SELECT COALESCE(MAX(version), 0) FROM learning_paths WHERE user_id = $1",
-            )
-            .bind(user_id)
-            .fetch_one(&mut *tx)
-            .await?;
+            version = sqlx::query_scalar("SELECT COALESCE(MAX(version), 0) FROM learning_paths WHERE user_id = $1").bind(user_id).fetch_one(&mut *tx).await?;
         }
         let new_id: i64 = sqlx::query_scalar(
             "INSERT INTO learning_paths (user_id, goal_id, goal_title, version, status, reason, inputs_hash, change_summary)
@@ -424,34 +365,26 @@ impl Service {
     }
 
     pub async fn active(&self, user_id: i64) -> AppResult<Path> {
-        let id: i64 = sqlx::query_scalar(
-            "SELECT id FROM learning_paths WHERE user_id = $1 AND status = 'active'",
-        )
-        .bind(user_id)
-        .fetch_optional(&self.pool)
-        .await?
-        .ok_or(AppError::NotFound)?;
+        let id: i64 = sqlx::query_scalar("SELECT id FROM learning_paths WHERE user_id = $1 AND status = 'active'")
+            .bind(user_id)
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or(AppError::NotFound)?;
         let mut c = self.pool.acquire().await?;
         load_path(&mut c, user_id, id).await
     }
 
     /// Every version, newest first, without steps.
     pub async fn history(&self, user_id: i64) -> AppResult<Vec<Path>> {
-        let rows = sqlx::query(&format!(
-            "SELECT {PATH_COLS} FROM learning_paths WHERE user_id = $1 ORDER BY version DESC"
-        ))
-        .bind(user_id)
-        .fetch_all(&self.pool)
-        .await?;
+        let rows = sqlx::query(&format!("SELECT {PATH_COLS} FROM learning_paths WHERE user_id = $1 ORDER BY version DESC"))
+            .bind(user_id)
+            .fetch_all(&self.pool)
+            .await?;
         Ok(rows.iter().map(scan_path).collect())
     }
 
     /// Changes a step's status on the active roadmap. Repeating the current status is a no-op.
-    pub async fn transition(
-        &self,
-        user_id: i64,
-        mut input: TransitionInput,
-    ) -> AppResult<TransitionResult> {
+    pub async fn transition(&self, user_id: i64, mut input: TransitionInput) -> AppResult<TransitionResult> {
         if !matches!(input.origin.as_str(), "manual" | "agent" | "assignment") {
             return Err(AppError::invalid("origin", "unknown origin"));
         }
@@ -473,27 +406,18 @@ impl Service {
         let from = st.status;
         if let Some(exp) = input.expected {
             if exp != st.status {
-                return Err(AppError::conflict(format!(
-                    "step is {}, expected {}",
-                    st.status.label(),
-                    exp.label()
-                )));
+                return Err(AppError::conflict(format!("step is {}, expected {}", st.status.label(), exp.label())));
             }
         }
         if st.status == input.to {
-            return Ok(TransitionResult {
-                step: st,
-                from,
-                changed: false,
-            });
+            return Ok(TransitionResult { step: st, from, changed: false });
         }
-        let pending: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM learning_steps WHERE path_id = $1 AND skill_id = ANY($2) AND status NOT IN ('completed', 'skipped')",
-        )
-        .bind(st.path_id)
-        .bind(&st.prerequisites)
-        .fetch_one(&mut *tx)
-        .await?;
+        let pending: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM learning_steps WHERE path_id = $1 AND skill_id = ANY($2) AND status NOT IN ('completed', 'skipped')")
+                .bind(st.path_id)
+                .bind(&st.prerequisites)
+                .fetch_one(&mut *tx)
+                .await?;
         check_transition(st.status, input.to, pending == 0).map_err(|e| match e {
             TransitionError::Prerequisites => AppError::conflict("prerequisites not completed"),
             other => AppError::conflict(other.to_string()),
@@ -522,11 +446,7 @@ impl Service {
             .await?;
         let step = scan_step(&row)?;
         tx.commit().await?;
-        Ok(TransitionResult {
-            step,
-            from,
-            changed: true,
-        })
+        Ok(TransitionResult { step, from, changed: true })
     }
 
     /// Moves a step one position up (-1) or down (+1); never before one of its prerequisites.
@@ -548,28 +468,20 @@ impl Service {
         let i = (pos - 1) as i64;
         let j = i + delta as i64;
         if j < 0 || j >= steps.len() as i64 {
-            return Err(AppError::conflict(format!(
-                "step is already at the {}",
-                if delta < 0 { "top" } else { "bottom" }
-            )));
+            return Err(AppError::conflict(format!("step is already at the {}", if delta < 0 { "top" } else { "bottom" })));
         }
         let (i, j) = (i as usize, j as usize);
         let (first, second) = (&steps[i.min(j)], &steps[i.max(j)]);
         if second.prerequisites.contains(&first.skill_id) {
-            return Err(AppError::conflict(format!(
-                "{} is a prerequisite of {}",
-                first.skill_name, second.skill_name
-            )));
+            return Err(AppError::conflict(format!("{} is a prerequisite of {}", first.skill_name, second.skill_name)));
         }
-        sqlx::query(
-            "UPDATE learning_steps SET position = CASE id WHEN $1 THEN $3::int WHEN $2 THEN $4::int END, updated_at = now() WHERE id IN ($1, $2)",
-        )
-        .bind(steps[i].id)
-        .bind(steps[j].id)
-        .bind(j as i32 + 1)
-        .bind(i as i32 + 1)
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query("UPDATE learning_steps SET position = CASE id WHEN $1 THEN $3::int WHEN $2 THEN $4::int END, updated_at = now() WHERE id IN ($1, $2)")
+            .bind(steps[i].id)
+            .bind(steps[j].id)
+            .bind(j as i32 + 1)
+            .bind(i as i32 + 1)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -589,12 +501,9 @@ impl Service {
         .ok_or(AppError::NotFound)?;
         let st = scan_step(&row)?;
         if st.status != Status::Completed {
-            return Err(AppError::conflict(
-                "only completed steps can update your skill level",
-            ));
+            return Err(AppError::conflict("only completed steps can update your skill level"));
         }
-        profile::Store::raise_from_milestone(&mut tx, user_id, st.skill_id, st.target_level)
-            .await?;
+        profile::Store::raise_from_milestone(&mut tx, user_id, st.skill_id, st.target_level).await?;
         tx.commit().await?;
         Ok(st)
     }

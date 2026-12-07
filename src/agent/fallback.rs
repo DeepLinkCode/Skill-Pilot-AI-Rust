@@ -41,48 +41,17 @@ pub fn classify_intent(text: &str) -> Intent {
     let code_like = text.contains("```") || text.matches('\n').count() >= 4;
     if code_like || (has(&["evaluate", "review", "grade", "check my"]) && text.len() > 120) {
         Intent::Evaluate
-    } else if has(&[
-        "replan",
-        "re-plan",
-        "rebuild",
-        "recalculate",
-        "update my roadmap",
-        "update the roadmap",
-        "adapt",
-    ]) {
+    } else if has(&["replan", "re-plan", "rebuild", "recalculate", "update my roadmap", "update the roadmap", "adapt"]) {
         Intent::Replan
-    } else if has(&[
-        "challenge",
-        "exercise",
-        "assignment",
-        "practice",
-        "task for me",
-        "kata",
-    ]) {
+    } else if has(&["challenge", "exercise", "assignment", "practice", "task for me", "kata"]) {
         Intent::Challenge
     } else if has(&["why", "explain", "matter", "important"]) {
         Intent::Explain
     } else if has(&["gap", "missing", "lack", "need to learn", "weak"]) {
         Intent::Gaps
-    } else if has(&[
-        "generate",
-        "create a roadmap",
-        "create roadmap",
-        "make a plan",
-        "build a plan",
-        "learning path",
-    ]) {
+    } else if has(&["generate", "create a roadmap", "create roadmap", "make a plan", "build a plan", "learning path"]) {
         Intent::Generate
-    } else if has(&[
-        "next",
-        "progress",
-        "status",
-        "where am i",
-        "how am i doing",
-        "what should i",
-        "roadmap",
-        "plan",
-    ]) {
+    } else if has(&["next", "progress", "status", "where am i", "how am i doing", "what should i", "roadmap", "plan"]) {
         Intent::Progress
     } else {
         Intent::Help
@@ -90,9 +59,7 @@ pub fn classify_intent(text: &str) -> Intent {
 }
 
 fn parse<T: DeserializeOwned>(ex: &ToolExecution) -> Option<T> {
-    ex.result
-        .as_ref()
-        .and_then(|r| serde_json::from_str(r.get()).ok())
+    ex.result.as_ref().and_then(|r| serde_json::from_str(r.get()).ok())
 }
 
 impl Mentor {
@@ -103,10 +70,7 @@ impl Mentor {
             let mut b = "The AI provider failed part-way through, so here are the results of the actions that already ran:\n".to_string();
             for ex in &reply.tools {
                 if ex.pending {
-                    b.push_str(&format!(
-                        "\n• {} — proposed, waiting for your approval below",
-                        ex.name
-                    ));
+                    b.push_str(&format!("\n• {} — proposed, waiting for your approval below", ex.name));
                 } else if ex.ok {
                     b.push_str(&format!("\n• {} — {}", ex.name, summarize(ex)));
                 } else {
@@ -151,17 +115,20 @@ impl Mentor {
                         let ex = self.call(user_id, "evaluate_assignment", &raw_json(&args.to_string()), reply).await;
                         if ex.ok { render_evaluation(&ex, &next.title) } else { format!("I couldn't evaluate that: {}", ex.error) }
                     }
-                    _ => "I need an active roadmap step to evaluate against. Generate a roadmap first, or submit from the step's card on the Roadmap page.".into(),
+                    _ => "I need an active roadmap step to evaluate against. Generate a roadmap first, or submit from the step's card on the Roadmap page."
+                        .into(),
                 }
             }
             super::Intent::Progress => {
                 let ex = self.call(user_id, "get_progress", &raw_json("{}"), reply).await;
                 if ex.ok { render_path(&ex) } else { format!("I couldn't load your progress: {}", ex.error) }
             }
-            super::Intent::Help => "In fallback mode I can:\n• show your skill gaps (\"What am I missing?\")\n• show progress and the next step (\"What's next?\")\n\
+            super::Intent::Help => {
+                "In fallback mode I can:\n• show your skill gaps (\"What am I missing?\")\n• show progress and the next step (\"What's next?\")\n\
                 • give you a coding challenge (\"Give me a challenge\")\n• explain why the next step matters (\"Why this step?\")\n\
                 • evaluate pasted code (paste it in a ``` block)\n• replan your roadmap (\"Replan my roadmap\")"
-                .into(),
+                    .into()
+            }
         };
     }
 }
@@ -173,15 +140,9 @@ fn pass_text(p: bool) -> &'static str {
 fn summarize(ex: &ToolExecution) -> String {
     match ex.name.as_str() {
         "analyze_skill_gaps" => render_gaps(ex).lines().next().unwrap_or("").to_string(),
-        "evaluate_assignment" => parse::<Evaluation>(ex)
-            .map(|e| format!("score {}/100, {}", e.score, pass_text(e.passed)))
-            .unwrap_or_else(|| "done".into()),
-        "update_progress" => parse::<UpdateProgressOut>(ex)
-            .map(|u| format!("{:?} is now {}", u.title, u.to))
-            .unwrap_or_else(|| "done".into()),
-        _ => parse::<PathOut>(ex)
-            .map(|p| format!("roadmap v{}, {}% complete", p.version, p.percent))
-            .unwrap_or_else(|| "done".into()),
+        "evaluate_assignment" => parse::<Evaluation>(ex).map(|e| format!("score {}/100, {}", e.score, pass_text(e.passed))).unwrap_or_else(|| "done".into()),
+        "update_progress" => parse::<UpdateProgressOut>(ex).map(|u| format!("{:?} is now {}", u.title, u.to)).unwrap_or_else(|| "done".into()),
+        _ => parse::<PathOut>(ex).map(|p| format!("roadmap v{}, {}% complete", p.version, p.percent)).unwrap_or_else(|| "done".into()),
     }
 }
 
@@ -189,28 +150,19 @@ fn render_gaps(ex: &ToolExecution) -> String {
     let Some(g) = parse::<GapsOut>(ex) else {
         return "Gap analysis completed.".into();
     };
-    let mut b = format!(
-        "For {} you're at {}% coverage: {} met, {} partial, {} missing",
-        g.goal, g.coverage_pct, g.met, g.partial, g.missing
-    );
+    let mut b = format!("For {} you're at {}% coverage: {} met, {} partial, {} missing", g.goal, g.coverage_pct, g.met, g.partial, g.missing);
     if g.implied > 0 {
         b.push_str(&format!(", plus {} prerequisite skill(s)", g.implied));
     }
     b.push_str(".\n");
     for (i, it) in g.gaps.iter().enumerate() {
         if i == 6 {
-            b.push_str(&format!(
-                "\n…and {} more on the Skill Intelligence page.",
-                g.gaps.len() - 6
-            ));
+            b.push_str(&format!("\n…and {} more on the Skill Intelligence page.", g.gaps.len() - 6));
             break;
         }
         b.push_str(&format!("\n• {}: {} → {}", it.skill, it.current, it.target));
         if it.implied {
-            b.push_str(&format!(
-                " (prerequisite for {})",
-                it.required_by.join(", ")
-            ));
+            b.push_str(&format!(" (prerequisite for {})", it.required_by.join(", ")));
         }
     }
     b
@@ -223,18 +175,13 @@ fn render_path(ex: &ToolExecution) -> String {
     if !p.needs_setup.is_empty() {
         return "You don't have a roadmap yet. Ask me to \"generate a learning path\" or use the Roadmap page.".into();
     }
-    let mut b = format!(
-        "Roadmap v{} for {}: {} of {} steps done ({}%), about {} hours left.",
-        p.version, p.goal, p.completed, p.total, p.percent, p.hours_left
-    );
+    let mut b =
+        format!("Roadmap v{} for {}: {} of {} steps done ({}%), about {} hours left.", p.version, p.goal, p.completed, p.total, p.percent, p.hours_left);
     if p.stale {
         b.push_str("\nYour goal changed since this roadmap was built — ask me to replan.");
     }
     if let Some(n) = &p.next {
-        b.push_str(&format!(
-            "\n\nNext: {} ({} → {}, ~{}h).\nAssignment: {}",
-            n.title, n.from_level, n.target_level, n.estimated_hours, n.assignment
-        ));
+        b.push_str(&format!("\n\nNext: {} ({} → {}, ~{}h).\nAssignment: {}", n.title, n.from_level, n.target_level, n.estimated_hours, n.assignment));
     } else if p.total > 0 {
         b.push_str("\n\nNo step is ready right now — everything is completed, skipped or blocked.");
     }
@@ -249,8 +196,7 @@ fn render_challenge(ex: &ToolExecution) -> String {
         }
     };
     let Some(n) = p.next else {
-        return "You have no open step to practise. Replan or reopen a step to get a new challenge."
-            .into();
+        return "You have no open step to practise. Replan or reopen a step to get a new challenge.".into();
     };
     format!(
         "Challenge for {} ({} → {}): {}\n\n{}\n\nDone when: {}\n\nPaste your solution here in a ``` block, or submit it on the Roadmap page, and I'll evaluate it against the rubric.",
@@ -265,10 +211,8 @@ fn render_explain(ex: &ToolExecution) -> String {
     let Some(n) = p.next else {
         return "There's no open step to explain right now.".into();
     };
-    let mut s = format!(
-        "{} matters for your goal ({}) because the plan needs it at {} level, and you're at {}.",
-        n.skill, p.goal, n.target_level, n.from_level
-    );
+    let mut s =
+        format!("{} matters for your goal ({}) because the plan needs it at {} level, and you're at {}.", n.skill, p.goal, n.target_level, n.from_level);
     if !n.pending.is_empty() {
         s.push_str(&format!(" It's waiting on: {}.", n.pending.join(", ")));
     }
@@ -279,17 +223,9 @@ fn render_replan(ex: &ToolExecution) -> String {
     let Some(p) = parse::<PathOut>(ex) else {
         return "Roadmap replanned.".into();
     };
-    let mut b = format!(
-        "Replanned: roadmap v{} for {} ({}% complete).",
-        p.version, p.goal, p.percent
-    );
+    let mut b = format!("Replanned: roadmap v{} for {} ({}% complete).", p.version, p.goal, p.percent);
     if let Some(c) = &p.changes {
-        for (title, xs) in [
-            ("Kept", &c.kept),
-            ("Added", &c.added),
-            ("Dropped", &c.dropped),
-            ("Preserved in history", &c.preserved),
-        ] {
+        for (title, xs) in [("Kept", &c.kept), ("Added", &c.added), ("Dropped", &c.dropped), ("Preserved in history", &c.preserved)] {
             if !xs.is_empty() {
                 b.push_str(&format!("\n{title}: {}", xs.join("; ")));
             }
@@ -302,11 +238,7 @@ fn render_evaluation(ex: &ToolExecution, step: &str) -> String {
     let Some(ev) = parse::<Evaluation>(ex) else {
         return "Evaluation completed.".into();
     };
-    let mut b = format!(
-        "Evaluation for {step:?}: {}/100 — {}.",
-        ev.score,
-        pass_text(ev.passed)
-    );
+    let mut b = format!("Evaluation for {step:?}: {}/100 — {}.", ev.score, pass_text(ev.passed));
     if ev.source == SOURCE_HEURISTIC {
         b.push_str(" (Heuristic rubric check — your code was not executed.)");
     }
@@ -328,25 +260,13 @@ mod tests {
 
     #[test]
     fn intents() {
-        assert_eq!(
-            classify_intent("What am I missing for my goal?"),
-            Intent::Gaps
-        );
+        assert_eq!(classify_intent("What am I missing for my goal?"), Intent::Gaps);
         assert_eq!(classify_intent("Replan my roadmap"), Intent::Replan);
-        assert_eq!(
-            classify_intent("Give me a coding challenge"),
-            Intent::Challenge
-        );
-        assert_eq!(
-            classify_intent("```go\nfunc main(){}\n```"),
-            Intent::Evaluate
-        );
+        assert_eq!(classify_intent("Give me a coding challenge"), Intent::Challenge);
+        assert_eq!(classify_intent("```go\nfunc main(){}\n```"), Intent::Evaluate);
         assert_eq!(classify_intent("Why does Go matter?"), Intent::Explain);
         assert_eq!(classify_intent("What should I do next?"), Intent::Progress);
-        assert_eq!(
-            classify_intent("generate a learning path"),
-            Intent::Generate
-        );
+        assert_eq!(classify_intent("generate a learning path"), Intent::Generate);
         assert_eq!(classify_intent("hello"), Intent::Help);
     }
 }

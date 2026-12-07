@@ -11,11 +11,7 @@ use std::process::ExitCode;
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    let md = args
-        .iter()
-        .position(|a| a == "--md")
-        .and_then(|i| args.get(i + 1))
-        .cloned();
+    let md = args.iter().position(|a| a == "--md").and_then(|i| args.get(i + 1)).cloned();
     let results = match skillpilot::agenteval::run_all().await {
         Ok(r) => r,
         Err(e) => {
@@ -31,9 +27,5 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    if failed > 0 {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    }
+    if failed > 0 { ExitCode::from(1) } else { ExitCode::SUCCESS }
 }

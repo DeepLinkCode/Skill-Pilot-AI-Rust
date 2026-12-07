@@ -156,10 +156,7 @@ impl Store {
     }
 
     pub async fn get(&self, user_id: i64) -> AppResult<Profile> {
-        let r = sqlx::query(&format!("SELECT {COLS} FROM users WHERE id = $1"))
-            .bind(user_id)
-            .fetch_optional(&self.pool)
-            .await?;
+        let r = sqlx::query(&format!("SELECT {COLS} FROM users WHERE id = $1")).bind(user_id).fetch_optional(&self.pool).await?;
         r.map(|r| scan(&r)).ok_or(AppError::NotFound)
     }
 
@@ -193,24 +190,12 @@ impl Store {
         .await?;
         Ok(rows
             .iter()
-            .map(|r| UserSkill {
-                skill_id: r.get(0),
-                name: r.get(1),
-                proficiency: Level(r.get(2)),
-                years: r.get(3),
-                source: r.get(4),
-                updated_at: r.get(5),
-            })
+            .map(|r| UserSkill { skill_id: r.get(0), name: r.get(1), proficiency: Level(r.get(2)), years: r.get(3), source: r.get(4), updated_at: r.get(5) })
             .collect())
     }
 
     pub async fn levels(&self, user_id: i64) -> AppResult<HashMap<i32, Level>> {
-        Ok(self
-            .skills(user_id)
-            .await?
-            .into_iter()
-            .map(|s| (s.skill_id, s.proficiency))
-            .collect())
+        Ok(self.skills(user_id).await?.into_iter().map(|s| (s.skill_id, s.proficiency)).collect())
     }
 
     fn validate_skill(&self, s: &SkillInput) -> AppResult<()> {
@@ -229,14 +214,7 @@ impl Store {
 
     pub async fn upsert_skill(&self, user_id: i64, s: SkillInput) -> AppResult<()> {
         self.validate_skill(&s)?;
-        sqlx::query(UPSERT_SELF)
-            .bind(user_id)
-            .bind(s.skill_id)
-            .bind(s.proficiency.0)
-            .bind(s.years)
-            .execute(&self.pool)
-            .await
-            .map_err(wrap_fk)?;
+        sqlx::query(UPSERT_SELF).bind(user_id).bind(s.skill_id).bind(s.proficiency.0).bind(s.years).execute(&self.pool).await.map_err(wrap_fk)?;
         Ok(())
     }
 
@@ -247,26 +225,14 @@ impl Store {
         }
         let mut tx = self.pool.begin().await?;
         for s in list {
-            sqlx::query(UPSERT_SELF)
-                .bind(user_id)
-                .bind(s.skill_id)
-                .bind(s.proficiency.0)
-                .bind(s.years)
-                .execute(&mut *tx)
-                .await
-                .map_err(wrap_fk)?;
+            sqlx::query(UPSERT_SELF).bind(user_id).bind(s.skill_id).bind(s.proficiency.0).bind(s.years).execute(&mut *tx).await.map_err(wrap_fk)?;
         }
         tx.commit().await?;
         Ok(())
     }
 
     /// Raises a skill to at least `level` after the user accepts a completed milestone. Never lowers.
-    pub async fn raise_from_milestone(
-        conn: &mut PgConnection,
-        user_id: i64,
-        skill_id: i32,
-        level: Level,
-    ) -> AppResult<()> {
+    pub async fn raise_from_milestone(conn: &mut PgConnection, user_id: i64, skill_id: i32, level: Level) -> AppResult<()> {
         if !level.valid() {
             return Err(AppError::invalid("proficiency", "invalid level"));
         }
@@ -287,11 +253,7 @@ impl Store {
     }
 
     pub async fn remove_skill(&self, user_id: i64, skill_id: i32) -> AppResult<()> {
-        let r = sqlx::query("DELETE FROM user_skills WHERE user_id = $1 AND skill_id = $2")
-            .bind(user_id)
-            .bind(skill_id)
-            .execute(&self.pool)
-            .await?;
+        let r = sqlx::query("DELETE FROM user_skills WHERE user_id = $1 AND skill_id = $2").bind(user_id).bind(skill_id).execute(&self.pool).await?;
         if r.rows_affected() == 0 {
             return Err(AppError::NotFound);
         }
@@ -300,13 +262,11 @@ impl Store {
 
     /// Stores the simulated LLM failure ("none" turns it off). The caller validates `mode`.
     pub async fn set_failure_mode(&self, user_id: i64, mode: &str) -> AppResult<()> {
-        let r = sqlx::query(
-            "UPDATE users SET llm_failure_mode = $2, simulate_llm_failure = ($2 <> 'none'), updated_at = now() WHERE id = $1",
-        )
-        .bind(user_id)
-        .bind(mode)
-        .execute(&self.pool)
-        .await?;
+        let r = sqlx::query("UPDATE users SET llm_failure_mode = $2, simulate_llm_failure = ($2 <> 'none'), updated_at = now() WHERE id = $1")
+            .bind(user_id)
+            .bind(mode)
+            .execute(&self.pool)
+            .await?;
         if r.rows_affected() == 0 {
             return Err(AppError::NotFound);
         }
@@ -317,11 +277,7 @@ impl Store {
         if !valid_theme(theme) {
             return Err(AppError::invalid("theme", "choose light, dark or system"));
         }
-        let r = sqlx::query("UPDATE users SET theme = $2, updated_at = now() WHERE id = $1")
-            .bind(user_id)
-            .bind(theme)
-            .execute(&self.pool)
-            .await?;
+        let r = sqlx::query("UPDATE users SET theme = $2, updated_at = now() WHERE id = $1").bind(user_id).bind(theme).execute(&self.pool).await?;
         if r.rows_affected() == 0 {
             return Err(AppError::NotFound);
         }
@@ -330,20 +286,13 @@ impl Store {
 
     /// Removes the profile and, through ON DELETE CASCADE, all of its data.
     pub async fn delete(&self, user_id: i64) -> AppResult<()> {
-        sqlx::query("DELETE FROM users WHERE id = $1")
-            .bind(user_id)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query("DELETE FROM users WHERE id = $1").bind(user_id).execute(&self.pool).await?;
         Ok(())
     }
 }
 
 fn wrap_fk(e: sqlx::Error) -> AppError {
-    if is_fk_violation(&e) {
-        AppError::NotFound
-    } else {
-        e.into()
-    }
+    if is_fk_violation(&e) { AppError::NotFound } else { e.into() }
 }
 
 #[cfg(test)]
@@ -352,28 +301,11 @@ mod tests {
 
     #[test]
     fn input_validation_normalises_defaults() {
-        let mut i = Input {
-            display_name: "  Ada ".into(),
-            ..Default::default()
-        };
+        let mut i = Input { display_name: "  Ada ".into(), ..Default::default() };
         i.validate().unwrap();
-        assert_eq!(
-            (
-                i.display_name.as_str(),
-                i.hours_per_week,
-                i.learning_style.as_str()
-            ),
-            ("Ada", 6, "hands-on")
-        );
-        let mut bad = Input {
-            display_name: "".into(),
-            experience_years: 70.0,
-            learning_style: "osmosis".into(),
-            ..Default::default()
-        };
-        let AppError::Validation(v) = bad.validate().unwrap_err() else {
-            panic!()
-        };
+        assert_eq!((i.display_name.as_str(), i.hours_per_week, i.learning_style.as_str()), ("Ada", 6, "hands-on"));
+        let mut bad = Input { display_name: "".into(), experience_years: 70.0, learning_style: "osmosis".into(), ..Default::default() };
+        let AppError::Validation(v) = bad.validate().unwrap_err() else { panic!() };
         assert_eq!(v.0.len(), 3);
     }
 }

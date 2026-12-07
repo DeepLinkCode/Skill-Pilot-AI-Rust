@@ -23,8 +23,5 @@ pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
 
 /// Applies pending migrations.
 pub async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
-    MIGRATOR
-        .run(pool)
-        .await
-        .map_err(|e| anyhow::anyhow!("migrations: {e}"))
+    MIGRATOR.run(pool).await.map_err(|e| anyhow::anyhow!("migrations: {e}"))
 }

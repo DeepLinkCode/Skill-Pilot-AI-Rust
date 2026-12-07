@@ -108,19 +108,8 @@ fn step_url(id: i64, action: &str) -> String {
     format!("/steps/{id}/{action}")
 }
 
-pub fn step_card(
-    path: &Path,
-    st: &Step,
-    g: &Graph,
-    ev: Option<&Evaluation>,
-    level: Level,
-    is_next: bool,
-) -> Markup {
-    let pending: Vec<String> = path
-        .pending_prereqs(st)
-        .iter()
-        .map(|s| s.skill_name.clone())
-        .collect();
+pub fn step_card(path: &Path, st: &Step, g: &Graph, ev: Option<&Evaluation>, level: Level, is_next: bool) -> Markup {
+    let pending: Vec<String> = path.pending_prereqs(st).iter().map(|s| s.skill_name.clone()).collect();
     html! {
         article id=(format!("card-{}", st.id)) class=(format!("step {}{}", st.status.as_str(), if is_next { " next" } else { "" })) {
             header.step-head {
@@ -203,11 +192,7 @@ pub fn step_card(
 }
 
 fn eval_source_label(ev: &Evaluation) -> String {
-    if ev.source == SOURCE_LLM {
-        format!("AI review · {}", ev.model)
-    } else {
-        "Heuristic rubric check · code not executed".into()
-    }
+    if ev.source == SOURCE_LLM { format!("AI review · {}", ev.model) } else { "Heuristic rubric check · code not executed".into() }
 }
 
 fn eval_list(title: &str, cls: &str, xs: &[String]) -> Markup {

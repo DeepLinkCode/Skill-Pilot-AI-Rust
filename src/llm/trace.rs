@@ -38,10 +38,7 @@ impl Default for Trace {
 
 impl Trace {
     pub fn new() -> Self {
-        Self {
-            start: Instant::now(),
-            spans: Mutex::new(Vec::new()),
-        }
+        Self { start: Instant::now(), spans: Mutex::new(Vec::new()) }
     }
 
     /// Reserves a span now (so a parent precedes the spans recorded while it runs) and returns
@@ -122,9 +119,7 @@ mod tests {
             with_trace(t.clone(), async {
                 let start = Instant::now();
                 let i = trace().unwrap().begin("llm", "m", start);
-                trace()
-                    .unwrap()
-                    .add("attempt", "m", start, Some("timeout".into()), "attempt 1");
+                trace().unwrap().add("attempt", "m", start, Some("timeout".into()), "attempt 1");
                 trace().unwrap().finish(i, start, None, "final answer");
                 progress("hello");
             }),

@@ -15,10 +15,7 @@ use sqlx::{PgPool, Row, types::Json};
 use crate::apperr::{AppError, AppResult};
 use crate::assignments::ProviderFor;
 use crate::goals;
-use crate::llm::{
-    self, Kind, LlmError, Message as LlmMessage, Request, Role, Span, Trace, progress, raw_json,
-    raw_string,
-};
+use crate::llm::{self, Kind, LlmError, Message as LlmMessage, Request, Role, Span, Trace, progress, raw_json, raw_string};
 use crate::profile;
 use crate::roadmap;
 pub use fallback::{Intent, classify_intent};
@@ -132,11 +129,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self {
-            max_tool_calls: 4,
-            budget: Duration::from_secs(60),
-            history_turns: 8,
-        }
+        Self { max_tool_calls: 4, budget: Duration::from_secs(60), history_turns: 8 }
     }
 }
 
@@ -174,20 +167,12 @@ When asked for a coding challenge, base it on the next step's assignment and ski
 Be concise (under 250 words), practical and specific. Use short paragraphs or bullet lists. Do not claim you ran code.";
 
 pub fn truncate(s: &str, n: usize) -> String {
-    if s.chars().count() > n {
-        s.chars().take(n).collect::<String>() + "…"
-    } else {
-        s.to_string()
-    }
+    if s.chars().count() > n { s.chars().take(n).collect::<String>() + "…" } else { s.to_string() }
 }
 
 /// `raw` if it is valid JSON, else the text as a JSON string.
 fn safe_json(raw: &RawValue) -> Box<RawValue> {
-    if serde_json::from_str::<serde_json::Value>(raw.get()).is_ok() {
-        raw.to_owned()
-    } else {
-        raw_string(raw.get())
-    }
+    if serde_json::from_str::<serde_json::Value>(raw.get()).is_ok() { raw.to_owned() } else { raw_string(raw.get()) }
 }
 
 impl Mentor {
@@ -200,15 +185,7 @@ impl Mentor {
         provider: ProviderFor,
         cfg: Config,
     ) -> Self {
-        Self {
-            pool,
-            tools,
-            profiles,
-            goals,
-            roadmaps,
-            provider,
-            cfg,
-        }
+        Self { pool, tools, profiles, goals, roadmaps, provider, cfg }
     }
 
     pub fn tools(&self) -> &Registry {
@@ -219,63 +196,29 @@ impl Mentor {
     pub async fn respond(&self, user_id: i64, text: &str) -> AppResult<Reply> {
         let text = text.trim();
         if text.is_empty() {
-            return Err(AppError::invalid(
-                "message",
-                "type a question for the mentor",
-            ));
+            return Err(AppError::invalid("message", "type a question for the mentor"));
         }
         if text.chars().count() > MAX_MESSAGE {
-            return Err(AppError::invalid(
-                "message",
-                format!("must be at most {MAX_MESSAGE} characters"),
-            ));
+            return Err(AppError::invalid("message", format!("must be at most {MAX_MESSAGE} characters")));
         }
         let history = self.history(user_id, self.cfg.history_turns).await?;
-        sqlx::query("INSERT INTO agent_messages (user_id, role, content) VALUES ($1, 'user', $2)")
-            .bind(user_id)
-            .bind(text)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query("INSERT INTO agent_messages (user_id, role, content) VALUES ($1, 'user', $2)").bind(user_id).bind(text).execute(&self.pool).await?;
 
         let start = Instant::now();
         let trace = Arc::new(Trace::new());
         let provider = (self.provider)(user_id).await;
-        let mut reply = Reply {
-            mode: Mode::Llm,
-            provider: provider.name(),
-            ..Default::default()
-        };
-        let res = llm::trace::with_trace(
-            trace.clone(),
-            self.run_llm(user_id, provider.as_ref(), &history, text, &mut reply),
-        )
-        .await;
+        let mut reply = Reply { mode: Mode::Llm, provider: provider.name(), ..Default::default() };
+        let res = llm::trace::with_trace(trace.clone(), self.run_llm(user_id, provider.as_ref(), &history, text, &mut reply)).await;
         let mut err_text = String::new();
         if let Err(e) = res {
-            tracing::warn!(
-                user = user_id,
-                kind = e.kind.as_str(),
-                "mentor: llm path failed, using fallback"
-            );
-            progress(format!(
-                "{} Answering with SkillPilot's deterministic fallback…",
-                llm::user_message(Some(e.kind))
-            ));
+            tracing::warn!(user = user_id, kind = e.kind.as_str(), "mentor: llm path failed, using fallback");
+            progress(format!("{} Answering with SkillPilot's deterministic fallback…", llm::user_message(Some(e.kind))));
             let executed = !reply.tools.is_empty();
             let fb_start = Instant::now();
-            let detail = if executed {
-                "reported tools that already ran (not re-run)".to_string()
-            } else {
-                format!("intent: {}", classify_intent(text).as_str())
-            };
+            let detail =
+                if executed { "reported tools that already ran (not re-run)".to_string() } else { format!("intent: {}", classify_intent(text).as_str()) };
             llm::trace::with_trace(trace.clone(), self.fallback(user_id, text, &mut reply)).await;
-            trace.add(
-                "fallback",
-                "deterministic fallback",
-                fb_start,
-                None,
-                &detail,
-            );
+            trace.add("fallback", "deterministic fallback", fb_start, None, &detail);
             reply.notice = format!(
                 "{} {}",
                 llm::user_message(Some(e.kind)),
@@ -299,11 +242,7 @@ impl Mentor {
             .await?;
         reply.message_id = row.get(0);
         reply.created_at = Some(row.get(1));
-        let error = if reply.notice.is_empty() {
-            err_text
-        } else {
-            reply.notice.clone()
-        };
+        let error = if reply.notice.is_empty() { err_text } else { reply.notice.clone() };
         sqlx::query(
             "INSERT INTO agent_runs (user_id, message_id, mode, provider, model, tool_calls, error, latency_ms, trace)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
@@ -320,14 +259,15 @@ impl Mentor {
         .execute(&mut *tx)
         .await?;
         for a in &mut reply.actions {
-            let r = sqlx::query("INSERT INTO agent_actions (user_id, message_id, tool, arguments, summary) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at")
-                .bind(user_id)
-                .bind(reply.message_id)
-                .bind(&a.tool)
-                .bind(Json(&a.arguments))
-                .bind(&a.summary)
-                .fetch_one(&mut *tx)
-                .await?;
+            let r =
+                sqlx::query("INSERT INTO agent_actions (user_id, message_id, tool, arguments, summary) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at")
+                    .bind(user_id)
+                    .bind(reply.message_id)
+                    .bind(&a.tool)
+                    .bind(Json(&a.arguments))
+                    .bind(&a.summary)
+                    .fetch_one(&mut *tx)
+                    .await?;
             a.id = r.get(0);
             a.created_at = Some(r.get(1));
         }
@@ -336,36 +276,16 @@ impl Mentor {
     }
 
     /// The bounded tool-calling loop. On error, `reply` still carries the executed tools.
-    async fn run_llm(
-        &self,
-        user_id: i64,
-        p: &dyn llm::Provider,
-        history: &[Message],
-        text: &str,
-        reply: &mut Reply,
-    ) -> Result<(), LlmError> {
+    async fn run_llm(&self, user_id: i64, p: &dyn llm::Provider, history: &[Message], text: &str, reply: &mut Reply) -> Result<(), LlmError> {
         if p.disabled() {
             return Err(LlmError::new(Kind::Disabled, "no provider configured"));
         }
         let deadline = Instant::now() + self.cfg.budget;
         progress("Reading your profile, goal and roadmap…");
-        let snapshot = self
-            .context(user_id)
-            .await
-            .map_err(|e| LlmError::new(Kind::Unavailable, format!("context: {e}")))?;
-        let mut msgs = vec![LlmMessage::new(
-            Role::System,
-            format!("{SYSTEM_PROMPT}\n\n<context>\n{snapshot}\n</context>"),
-        )];
+        let snapshot = self.context(user_id).await.map_err(|e| LlmError::new(Kind::Unavailable, format!("context: {e}")))?;
+        let mut msgs = vec![LlmMessage::new(Role::System, format!("{SYSTEM_PROMPT}\n\n<context>\n{snapshot}\n</context>"))];
         for h in history {
-            msgs.push(LlmMessage::new(
-                if h.role == "assistant" {
-                    Role::Assistant
-                } else {
-                    Role::User
-                },
-                h.content.clone(),
-            ));
+            msgs.push(LlmMessage::new(if h.role == "assistant" { Role::Assistant } else { Role::User }, h.content.clone()));
         }
         msgs.push(LlmMessage::new(Role::User, text));
         let base_len = msgs.len();
@@ -373,26 +293,12 @@ impl Mentor {
         let mut calls = 0usize;
         loop {
             let budget_spent = calls >= self.cfg.max_tool_calls;
-            let tools = if budget_spent {
-                vec![]
-            } else {
-                self.tools.specs()
-            };
-            progress(if msgs.len() > base_len {
-                format!("Sending tool results back to {model}…")
-            } else {
-                format!("Asking {model}…")
-            });
+            let tools = if budget_spent { vec![] } else { self.tools.specs() };
+            progress(if msgs.len() > base_len { format!("Sending tool results back to {model}…") } else { format!("Asking {model}…") });
             let started = Instant::now();
             let span = llm::trace().map(|t| (t.begin("llm", &model, started), t));
             let remaining = deadline.saturating_duration_since(Instant::now());
-            let req = Request {
-                messages: msgs.clone(),
-                tools,
-                temperature: 0.3,
-                max_tokens: 900,
-                json: false,
-            };
+            let req = Request { messages: msgs.clone(), tools, temperature: 0.3, max_tokens: 900, json: false };
             let resp = match tokio::time::timeout(remaining, p.generate(req)).await {
                 Ok(r) => r,
                 Err(_) => Err(LlmError::new(Kind::Timeout, "agent time budget exhausted")),
@@ -406,12 +312,7 @@ impl Mentor {
                     Ok(_) if budget_spent => "final answer (tool budget used)".into(),
                     Ok(_) => "final answer".into(),
                 };
-                t.finish(
-                    *i,
-                    started,
-                    resp.as_ref().err().map(LlmError::label),
-                    &detail,
-                );
+                t.finish(*i, started, resp.as_ref().err().map(LlmError::label), &detail);
             }
             let resp = resp?;
             if !resp.model.is_empty() {
@@ -426,10 +327,7 @@ impl Mentor {
                 return Ok(());
             }
             if budget_spent {
-                return Err(LlmError::new(
-                    Kind::InvalidOutput,
-                    "model kept requesting tools after the limit",
-                ));
+                return Err(LlmError::new(Kind::InvalidOutput, "model kept requesting tools after the limit"));
             }
             let mut asst = LlmMessage::new(Role::Assistant, resp.content.clone());
             asst.tool_calls = resp.tool_calls.clone();
@@ -450,9 +348,7 @@ impl Mentor {
                     calls += 1;
                     let ex = self.call(user_id, &tc.name, &tc.arguments, reply).await;
                     if ex.ok {
-                        ex.result
-                            .map(|r| r.get().to_string())
-                            .unwrap_or_else(|| "{}".into())
+                        ex.result.map(|r| r.get().to_string()).unwrap_or_else(|| "{}".into())
                     } else {
                         serde_json::json!({ "error": ex.error }).to_string()
                     }
@@ -465,13 +361,7 @@ impl Mentor {
     }
 
     /// Runs one requested tool. Calls needing approval become pending actions instead.
-    pub(crate) async fn call(
-        &self,
-        user_id: i64,
-        name: &str,
-        args: &RawValue,
-        reply: &mut Reply,
-    ) -> ToolExecution {
+    pub(crate) async fn call(&self, user_id: i64, name: &str, args: &RawValue, reply: &mut Reply) -> ToolExecution {
         match self.tools.propose(user_id, name, args).await {
             Err(e) => {
                 let ex = ToolExecution {
@@ -537,13 +427,7 @@ impl Mentor {
             pending: false,
         };
         if let Some(t) = llm::trace() {
-            t.add(
-                "tool",
-                name,
-                start,
-                r.as_ref().err().map(|_| "tool error".to_string()),
-                "",
-            );
+            t.add("tool", name, start, r.as_ref().err().map(|_| "tool error".to_string()), "");
         }
         match r {
             Ok(v) => {
@@ -564,11 +448,7 @@ impl Mentor {
     async fn context(&self, user_id: i64) -> AppResult<String> {
         let p = self.profiles.get(user_id).await?;
         let dash = |s: &str| {
-            if s.is_empty() {
-                "—".to_string()
-            } else {
-                s.to_string()
-            }
+            if s.is_empty() { "—".to_string() } else { s.to_string() }
         };
         let mut b = format!(
             "Learner: {} | role: {} | experience: {:.1} years | {} h/week | style: {}\n",
@@ -582,18 +462,8 @@ impl Mentor {
             b.push_str(&format!("Stated career goal: {}\n", p.career_goal));
         }
         let us = self.profiles.skills(user_id).await?;
-        let skills: Vec<String> = us
-            .iter()
-            .map(|s| format!("{}={}", s.name, s.proficiency))
-            .collect();
-        b.push_str(&format!(
-            "Self-reported skills: {}\n",
-            if skills.is_empty() {
-                "none yet".into()
-            } else {
-                skills.join(", ")
-            }
-        ));
+        let skills: Vec<String> = us.iter().map(|s| format!("{}={}", s.name, s.proficiency)).collect();
+        b.push_str(&format!("Self-reported skills: {}\n", if skills.is_empty() { "none yet".into() } else { skills.join(", ") }));
         let an = match self.roadmaps.analyze(user_id).await {
             Err(AppError::NotFound) => {
                 b.push_str("Active goal: none selected\n");
@@ -614,26 +484,12 @@ impl Mentor {
             r => r?,
         };
         let st = path.stats();
-        b.push_str(&format!(
-            "Roadmap v{}: {}/{} steps completed ({}%)\n",
-            path.version, st.completed, st.total, st.percent
-        ));
+        b.push_str(&format!("Roadmap v{}: {}/{} steps completed ({}%)\n", path.version, st.completed, st.total, st.percent));
         for s in &path.steps {
-            b.push_str(&format!(
-                "  [step_id={}] #{} {} — {} → {} — {}\n",
-                s.id,
-                s.position,
-                s.skill_name,
-                s.from_level,
-                s.target_level,
-                s.status.as_str()
-            ));
+            b.push_str(&format!("  [step_id={}] #{} {} — {} → {} — {}\n", s.id, s.position, s.skill_name, s.from_level, s.target_level, s.status.as_str()));
         }
         if let Some(n) = path.next() {
-            b.push_str(&format!(
-                "Next recommended step: step_id={} {:?}; assignment: {}\n",
-                n.id, n.title, n.assignment.title
-            ));
+            b.push_str(&format!("Next recommended step: step_id={} {:?}; assignment: {}\n", n.id, n.title, n.assignment.title));
         }
         let _ = &self.goals;
         Ok(b)
@@ -660,30 +516,16 @@ impl Mentor {
                     id: r.get(0),
                     role: r.get(1),
                     content: r.get(2),
-                    mode: if mode == "fallback" {
-                        Mode::Fallback
-                    } else {
-                        Mode::Llm
-                    },
-                    tools: r
-                        .try_get::<Json<Vec<ToolExecution>>, _>(4)
-                        .map(|j| j.0)
-                        .unwrap_or_default(),
+                    mode: if mode == "fallback" { Mode::Fallback } else { Mode::Llm },
+                    tools: r.try_get::<Json<Vec<ToolExecution>>, _>(4).map(|j| j.0).unwrap_or_default(),
                     notice: r.get(5),
-                    trace: r
-                        .try_get::<Json<Vec<Span>>, _>(6)
-                        .map(|j| j.0)
-                        .unwrap_or_default(),
+                    trace: r.try_get::<Json<Vec<Span>>, _>(6).map(|j| j.0).unwrap_or_default(),
                     actions: vec![],
                     created_at: Some(r.get(7)),
                 }
             })
             .collect();
-        let ids: Vec<i64> = msgs
-            .iter()
-            .filter(|m| m.role == "assistant")
-            .map(|m| m.id)
-            .collect();
+        let ids: Vec<i64> = msgs.iter().filter(|m| m.role == "assistant").map(|m| m.id).collect();
         if !ids.is_empty() {
             let rows = sqlx::query(
                 "SELECT message_id, id, tool, arguments, summary, status, result, error, created_at
@@ -708,23 +550,18 @@ impl Mentor {
     /// the same registry and domain rules; each action can be decided once.
     pub async fn decide(&self, user_id: i64, action_id: i64, approve: bool) -> AppResult<Action> {
         let mut tx = self.pool.begin().await?;
-        let r = sqlx::query("SELECT id, tool, arguments, summary, status, result, error, created_at FROM agent_actions WHERE id = $1 AND user_id = $2 FOR UPDATE")
-            .bind(action_id)
-            .bind(user_id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or(AppError::NotFound)?;
+        let r =
+            sqlx::query("SELECT id, tool, arguments, summary, status, result, error, created_at FROM agent_actions WHERE id = $1 AND user_id = $2 FOR UPDATE")
+                .bind(action_id)
+                .bind(user_id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .ok_or(AppError::NotFound)?;
         let mut a = scan_action(&r, 0);
         if a.status != "pending" {
-            return Err(AppError::conflict(format!(
-                "this change was already {}",
-                a.status
-            )));
+            return Err(AppError::conflict(format!("this change was already {}", a.status)));
         }
-        let expired = a
-            .created_at
-            .map(|c| Utc::now() - c > chrono::Duration::hours(ACTION_TTL_HOURS))
-            .unwrap_or(false);
+        let expired = a.created_at.map(|c| Utc::now() - c > chrono::Duration::hours(ACTION_TTL_HOURS)).unwrap_or(false);
         a.status = if expired {
             "expired"
         } else if approve {
@@ -733,23 +570,15 @@ impl Mentor {
             "rejected"
         }
         .into();
-        sqlx::query("UPDATE agent_actions SET status = $2, decided_at = now() WHERE id = $1")
-            .bind(a.id)
-            .bind(&a.status)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query("UPDATE agent_actions SET status = $2, decided_at = now() WHERE id = $1").bind(a.id).bind(&a.status).execute(&mut *tx).await?;
         tx.commit().await?;
         if a.status == "expired" {
-            return Err(AppError::conflict(
-                "this proposal expired; ask the mentor again",
-            ));
+            return Err(AppError::conflict("this proposal expired; ask the mentor again"));
         }
         if a.status != "approved" {
             return Ok(a);
         }
-        let ex = self
-            .execute(user_id, &a.tool.clone(), &a.arguments.clone())
-            .await;
+        let ex = self.execute(user_id, &a.tool.clone(), &a.arguments.clone()).await;
         if ex.ok {
             a.result = ex.result;
         } else {
@@ -776,27 +605,14 @@ impl Mentor {
         .bind(user_id)
         .fetch_one(&self.pool)
         .await?;
-        Ok(RunStats {
-            total: r.get(0),
-            llm: r.get(1),
-            fallback: r.get(2),
-            tool_calls: r.get(3),
-            last_at: r.get(4),
-            last_error: r.get(5),
-        })
+        Ok(RunStats { total: r.get(0), llm: r.get(1), fallback: r.get(2), tool_calls: r.get(3), last_at: r.get(4), last_error: r.get(5) })
     }
 
     /// Deletes the conversation and its run logs.
     pub async fn clear(&self, user_id: i64) -> AppResult<()> {
         let mut tx = self.pool.begin().await?;
-        sqlx::query("DELETE FROM agent_runs WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM agent_messages WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query("DELETE FROM agent_runs WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM agent_messages WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(())
     }

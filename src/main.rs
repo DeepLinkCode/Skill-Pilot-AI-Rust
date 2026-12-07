@@ -21,15 +21,9 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let filter = EnvFilter::new(format!(
-        "skillpilot={0},tower_http=warn,sqlx=warn,{0}",
-        cfg.log_level
-    ));
+    let filter = EnvFilter::new(format!("skillpilot={0},tower_http=warn,sqlx=warn,{0}", cfg.log_level));
     if cfg.production() {
-        tracing_subscriber::fmt()
-            .json()
-            .with_env_filter(filter)
-            .init();
+        tracing_subscriber::fmt().json().with_env_filter(filter).init();
     } else {
         tracing_subscriber::fmt().with_env_filter(filter).init();
     }
@@ -49,20 +43,15 @@ async fn run(cfg: config::Config) -> anyhow::Result<()> {
     tracing::info!(version = env!("CARGO_PKG_VERSION"), env = %cfg.env, base_url = %cfg.base_url, origins = ?cfg.allowed_origins,
         auth = ?cfg.auth.mode, trusted_proxies = cfg.trusted_proxies.len(), secure_cookies = cfg.session.secure, "configuration");
     if cfg.auth.mode == config::AuthMode::Local {
-        tracing::warn!(
-            "no identity provider configured: local demo sign-in is enabled (development only)"
-        );
+        tracing::warn!("no identity provider configured: local demo sign-in is enabled (development only)");
     }
-    let pool = tokio::time::timeout(Duration::from_secs(60), db::connect(&cfg.database_url))
-        .await
-        .map_err(|_| anyhow::anyhow!("database connect timed out"))??;
+    let pool =
+        tokio::time::timeout(Duration::from_secs(60), db::connect(&cfg.database_url)).await.map_err(|_| anyhow::anyhow!("database connect timed out"))??;
     db::migrate(&pool).await?;
     let graph = app::reference_data(&pool).await?;
     tracing::info!(skills = graph.len(), "reference data ready");
 
-    let client = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .build()?;
+    let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).build()?;
     let provider = app::provider_from_config(&cfg.llm, client);
     tracing::info!(name = %provider.name(), enabled = cfg.llm.enabled(), "llm provider");
     let addr: SocketAddr = cfg.bind_addr().parse()?;
@@ -83,12 +72,7 @@ async fn run(cfg: config::Config) -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!(%addr, "listening");
-    axum::serve(
-        listener,
-        web::router(application).into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown())
-    .await?;
+    axum::serve(listener, web::router(application).into_make_service_with_connect_info::<SocketAddr>()).with_graceful_shutdown(shutdown()).await?;
     tracing::info!("stopped");
     Ok(())
 }
@@ -99,8 +83,7 @@ async fn shutdown() {
     };
     #[cfg(unix)]
     let term = async {
-        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
             s.recv().await;
         }
     };
@@ -112,17 +95,8 @@ async fn shutdown() {
 
 async fn healthcheck() -> ExitCode {
     let addr = std::env::var("HTTP_ADDR").unwrap_or_else(|_| ":8080".into());
-    let addr = if addr.starts_with(':') {
-        format!("127.0.0.1{addr}")
-    } else {
-        addr
-    };
-    match reqwest::Client::new()
-        .get(format!("http://{addr}/healthz"))
-        .timeout(Duration::from_secs(3))
-        .send()
-        .await
-    {
+    let addr = if addr.starts_with(':') { format!("127.0.0.1{addr}") } else { addr };
+    match reqwest::Client::new().get(format!("http://{addr}/healthz")).timeout(Duration::from_secs(3)).send().await {
         Ok(r) if r.status().is_success() => ExitCode::SUCCESS,
         _ => ExitCode::FAILURE,
     }

@@ -36,10 +36,7 @@ pub fn graph() -> anyhow::Result<Graph> {
 pub async fn reference_data(pool: &PgPool) -> anyhow::Result<Arc<Graph>> {
     let g = Arc::new(graph()?);
     skills::import(pool, &g).await?;
-    goals::Store::new(pool.clone(), g.clone())
-        .seed_templates(GOALS_JSON)
-        .await
-        .map_err(|e| anyhow::anyhow!("seed goal templates: {e}"))?;
+    goals::Store::new(pool.clone(), g.clone()).seed_templates(GOALS_JSON).await.map_err(|e| anyhow::anyhow!("seed goal templates: {e}"))?;
     Ok(g)
 }
 
@@ -54,11 +51,7 @@ pub fn provider_from_config(c: &crate::config::LlmConfig, client: reqwest::Clien
             api_key: c.api_key.clone(),
             model: c.model.clone(),
             fallback_models: c.fallback_models.clone(),
-            tuning: Tuning {
-                timeout: c.timeout,
-                max_retries: c.max_retries,
-                ..Tuning::default()
-            },
+            tuning: Tuning { timeout: c.timeout, max_retries: c.max_retries, ..Tuning::default() },
         },
         client,
     ))
@@ -103,15 +96,7 @@ pub mod demo {
     pub async fn create(ps: &profile::Store, gs: &goals::Store) -> AppResult<profile::Profile> {
         let p = ps.create(profile(), true).await?;
         for (id, lvl, years) in SKILLS {
-            ps.upsert_skill(
-                p.id,
-                SkillInput {
-                    skill_id: *id,
-                    proficiency: Level(*lvl),
-                    years: *years,
-                },
-            )
-            .await?;
+            ps.upsert_skill(p.id, SkillInput { skill_id: *id, proficiency: Level(*lvl), years: *years }).await?;
         }
         gs.activate_template(p.id, GOAL_TEMPLATE).await?;
         ps.get(p.id).await
@@ -141,33 +126,14 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(
-        config: Config,
-        pool: PgPool,
-        graph: Arc<Graph>,
-        base: DynProvider,
-        use_stored_ai: bool,
-    ) -> anyhow::Result<App> {
+    pub fn new(config: Config, pool: PgPool, graph: Arc<Graph>, base: DynProvider, use_stored_ai: bool) -> anyhow::Result<App> {
         let config = Arc::new(config);
-        let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
-        let tuning = Tuning {
-            timeout: config.llm.timeout,
-            max_retries: config.llm.max_retries,
-            ..Tuning::default()
-        };
-        let ai = Arc::new(aisettings::Store::new(
-            pool.clone(),
-            &config.settings_key,
-            tuning,
-            base.clone(),
-            client.clone(),
-        )?);
+        let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).build()?;
+        let tuning = Tuning { timeout: config.llm.timeout, max_retries: config.llm.max_retries, ..Tuning::default() };
+        let ai = Arc::new(aisettings::Store::new(pool.clone(), &config.settings_key, tuning, base.clone(), client.clone())?);
         let profiles = profile::Store::new(pool.clone(), graph.clone());
         let goals = goals::Store::new(pool.clone(), graph.clone());
-        let roadmaps =
-            roadmap::Service::new(pool.clone(), graph.clone(), profiles.clone(), goals.clone());
+        let roadmaps = roadmap::Service::new(pool.clone(), graph.clone(), profiles.clone(), goals.clone());
 
         let provider_for: ProviderFor = {
             let profiles = profiles.clone();
@@ -177,17 +143,11 @@ impl App {
                 let (profiles, ai, base) = (profiles.clone(), ai.clone(), base.clone());
                 async move {
                     if let Ok(p) = profiles.get(uid).await {
-                        if let Some(sim) =
-                            FailureMode::parse(&p.failure_mode).and_then(llm::simulate)
-                        {
+                        if let Some(sim) = FailureMode::parse(&p.failure_mode).and_then(llm::simulate) {
                             return sim;
                         }
                     }
-                    if use_stored_ai {
-                        ai.current().await
-                    } else {
-                        base
-                    }
+                    if use_stored_ai { ai.current().await } else { base }
                 }
                 .boxed()
             })
@@ -195,19 +155,8 @@ impl App {
 
         let catalog = Arc::new(Catalog::parse(RESOURCES_JSON, &graph)?);
         let timeout = config.llm.timeout * 2;
-        let assignments = Evaluator::new(
-            pool.clone(),
-            roadmaps.clone(),
-            provider_for.clone(),
-            timeout,
-        );
-        let library = Guides::new(
-            pool.clone(),
-            catalog.clone(),
-            graph.clone(),
-            provider_for.clone(),
-            timeout,
-        );
+        let assignments = Evaluator::new(pool.clone(), roadmaps.clone(), provider_for.clone(), timeout);
+        let library = Guides::new(pool.clone(), catalog.clone(), graph.clone(), provider_for.clone(), timeout);
         let tools = Arc::new(agent::tools::tools(agent::Domain {
             roadmaps: roadmaps.clone(),
             assignments: assignments.clone(),
@@ -221,11 +170,7 @@ impl App {
             goals.clone(),
             roadmaps.clone(),
             provider_for,
-            agent::Config {
-                max_tool_calls: config.agent_max_tool_calls,
-                budget: config.llm.timeout * 3,
-                history_turns: 8,
-            },
+            agent::Config { max_tool_calls: config.agent_max_tool_calls, budget: config.llm.timeout * 3, history_turns: 8 },
         ));
         let oidc = (config.auth.mode == AuthMode::Auth0).then(|| {
             Arc::new(Oidc::new(
@@ -263,26 +208,13 @@ impl App {
         let c = &self.config.llm;
         let dash = |s: String| if s.is_empty() { "—".to_string() } else { s };
         vec![
-            (
-                "Provider",
-                if c.enabled() {
-                    c.provider.clone()
-                } else {
-                    "none (deterministic fallback)".into()
-                },
-            ),
+            ("Provider", if c.enabled() { c.provider.clone() } else { "none (deterministic fallback)".into() }),
             ("Model", dash(c.model.clone())),
             ("Fallback models", dash(c.fallback_models.join(", "))),
             ("Base URL", dash(c.base_url.clone())),
             ("Timeout", format!("{}s per attempt", c.timeout.as_secs())),
-            (
-                "Retries",
-                format!("{} (transient errors only)", c.max_retries),
-            ),
-            (
-                "Max tool calls / message",
-                self.config.agent_max_tool_calls.to_string(),
-            ),
+            ("Retries", format!("{} (transient errors only)", c.max_retries)),
+            ("Max tool calls / message", self.config.agent_max_tool_calls.to_string()),
         ]
     }
 
@@ -298,21 +230,12 @@ impl App {
         if chain.is_empty() {
             return m;
         }
-        let fb: Vec<String> = chain[1..]
-            .iter()
-            .map(|c| format!("{} ({})", c.model, c.provider))
-            .collect();
+        let fb: Vec<String> = chain[1..].iter().map(|c| format!("{} ({})", c.model, c.provider)).collect();
         for (k, v) in m.iter_mut() {
             match *k {
                 "Provider" => *v = format!("{} (managed in Settings)", chain[0].provider),
                 "Model" => *v = chain[0].model.clone(),
-                "Fallback models" => {
-                    *v = if fb.is_empty() {
-                        "—".into()
-                    } else {
-                        fb.join(", ")
-                    }
-                }
+                "Fallback models" => *v = if fb.is_empty() { "—".into() } else { fb.join(", ") },
                 "Base URL" => *v = "see AI providers".into(),
                 _ => {}
             }
@@ -329,9 +252,6 @@ impl App {
                 }
             }
         }
-        self.config
-            .llm
-            .enabled()
-            .then(|| self.config.llm.model.clone())
+        self.config.llm.enabled().then(|| self.config.llm.model.clone())
     }
 }

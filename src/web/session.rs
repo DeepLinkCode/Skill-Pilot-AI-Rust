@@ -26,31 +26,15 @@ pub struct SessionToken(pub String);
 pub struct SessionExpired;
 
 pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .find_map(|kv| {
-            let (k, v) = kv.trim().split_once('=')?;
-            (k == name && !v.is_empty()).then(|| v.to_string())
-        })
+    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';')).find_map(|kv| {
+        let (k, v) = kv.trim().split_once('=')?;
+        (k == name && !v.is_empty()).then(|| v.to_string())
+    })
 }
 
-pub fn set_cookie(
-    cfg: &SessionConfig,
-    name: &str,
-    value: &str,
-    max_age: i64,
-    lax: bool,
-) -> HeaderValue {
-    let same_site = if cfg.same_site_strict && !lax {
-        "Strict"
-    } else {
-        "Lax"
-    };
-    let mut s =
-        format!("{name}={value}; Path=/; HttpOnly; SameSite={same_site}; Max-Age={max_age}");
+pub fn set_cookie(cfg: &SessionConfig, name: &str, value: &str, max_age: i64, lax: bool) -> HeaderValue {
+    let same_site = if cfg.same_site_strict && !lax { "Strict" } else { "Lax" };
+    let mut s = format!("{name}={value}; Path=/; HttpOnly; SameSite={same_site}; Max-Age={max_age}");
     if cfg.secure {
         s.push_str("; Secure");
     }
@@ -76,20 +60,13 @@ pub async fn load(State(st): State<AppState>, mut req: Request, next: Next) -> R
             }
             Err(e) => {
                 tracing::error!(err = %e, "session lookup failed");
-                return (
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "Service temporarily unavailable.",
-                )
-                    .into_response();
+                return (StatusCode::SERVICE_UNAVAILABLE, "Service temporarily unavailable.").into_response();
             }
         }
     }
     let mut res = next.run(req).await;
     if clear {
-        res.headers_mut().append(
-            header::SET_COOKIE,
-            clear_cookie(&st.app.config.session, SESSION_COOKIE),
-        );
+        res.headers_mut().append(header::SET_COOKIE, clear_cookie(&st.app.config.session, SESSION_COOKIE));
     }
     res
 }
@@ -103,51 +80,27 @@ pub async fn require_user(State(st): State<AppState>, req: Request, next: Next) 
             Err(AppError::NotFound) => expired = true,
             Err(e) => {
                 tracing::error!(err = %e, "profile lookup failed");
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Something went wrong on our side. Please try again.",
-                )
-                    .into_response();
+                return (StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.").into_response();
             }
         }
     }
     if is_api(req.uri().path()) {
-        let mut r = (
-            StatusCode::UNAUTHORIZED,
-            axum::Json(serde_json::json!({ "error": "authentication required" })),
-        )
-            .into_response();
-        r.headers_mut().insert(
-            header::WWW_AUTHENTICATE,
-            HeaderValue::from_static("Session realm=\"SkillPilot AI\""),
-        );
+        let mut r = (StatusCode::UNAUTHORIZED, axum::Json(serde_json::json!({ "error": "authentication required" }))).into_response();
+        r.headers_mut().insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Session realm=\"SkillPilot AI\""));
         return r;
     }
     let mut q = url::form_urlencoded::Serializer::new(String::new());
     if req.method() == axum::http::Method::GET && req.uri().path() != "/" {
-        q.append_pair(
-            "next",
-            req.uri()
-                .path_and_query()
-                .map(|p| p.as_str())
-                .unwrap_or("/"),
-        );
+        q.append_pair("next", req.uri().path_and_query().map(|p| p.as_str()).unwrap_or("/"));
     }
     if expired {
         q.append_pair("m", "expired");
     }
     let q = q.finish();
-    let target = if q.is_empty() {
-        "/login".to_string()
-    } else {
-        format!("/login?{q}")
-    };
+    let target = if q.is_empty() { "/login".to_string() } else { format!("/login?{q}") };
     let mut r = redirect(req.headers(), &target);
     if expired {
-        r.headers_mut().append(
-            header::SET_COOKIE,
-            clear_cookie(&st.app.config.session, SESSION_COOKIE),
-        );
+        r.headers_mut().append(header::SET_COOKIE, clear_cookie(&st.app.config.session, SESSION_COOKIE));
     }
     r
 }
@@ -159,22 +112,12 @@ mod tests {
     #[test]
     fn cookie_parsing_and_flags() {
         let mut h = HeaderMap::new();
-        h.insert(
-            header::COOKIE,
-            HeaderValue::from_static("a=1; sp_sid=tok; sp_theme=dark"),
-        );
+        h.insert(header::COOKIE, HeaderValue::from_static("a=1; sp_sid=tok; sp_theme=dark"));
         assert_eq!(cookie(&h, "sp_sid").as_deref(), Some("tok"));
         assert_eq!(cookie(&h, "missing"), None);
-        let cfg = SessionConfig {
-            secure: true,
-            same_site_strict: true,
-            idle: std::time::Duration::from_secs(1),
-            max_lifetime: std::time::Duration::from_secs(1),
-        };
+        let cfg =
+            SessionConfig { secure: true, same_site_strict: true, idle: std::time::Duration::from_secs(1), max_lifetime: std::time::Duration::from_secs(1) };
         let v = set_cookie(&cfg, "sp_sid", "x", 60, false);
-        assert_eq!(
-            v.to_str().unwrap(),
-            "sp_sid=x; Path=/; HttpOnly; SameSite=Strict; Max-Age=60; Secure"
-        );
+        assert_eq!(v.to_str().unwrap(), "sp_sid=x; Path=/; HttpOnly; SameSite=Strict; Max-Age=60; Secure");
     }
 }

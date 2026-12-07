@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use super::{
-    Kind, LlmError, Provider, Request, Response, Role, ToolCall, Tuning, backoff_delay, progress,
-    provider_message, raw_json, status_error, trace, transport_error,
+    Kind, LlmError, Provider, Request, Response, Role, ToolCall, Tuning, backoff_delay, progress, provider_message, raw_json, status_error, trace,
+    transport_error,
 };
 
 #[derive(Debug, Clone)]
@@ -143,12 +143,7 @@ fn to_wire<'a>(model: &'a str, req: &'a Request, json_mode: bool) -> WireRequest
         .messages
         .iter()
         .map(|m| {
-            let content =
-                if m.role == Role::Assistant && !m.tool_calls.is_empty() && m.content.is_empty() {
-                    None
-                } else {
-                    Some(m.content.as_str())
-                };
+            let content = if m.role == Role::Assistant && !m.tool_calls.is_empty() && m.content.is_empty() { None } else { Some(m.content.as_str()) };
             WireMessage {
                 role: m.role.as_str(),
                 content,
@@ -158,12 +153,7 @@ fn to_wire<'a>(model: &'a str, req: &'a Request, json_mode: bool) -> WireRequest
                     .map(|tc| WireToolCall {
                         id: tc.id.clone(),
                         kind: "function".into(),
-                        function: WireFunction {
-                            name: tc.name.clone(),
-                            description: None,
-                            parameters: None,
-                            arguments: Some(tc.arguments.get().to_string()),
-                        },
+                        function: WireFunction { name: tc.name.clone(), description: None, parameters: None, arguments: Some(tc.arguments.get().to_string()) },
                         extra_content: tc.provider_data.clone(),
                     })
                     .collect(),
@@ -177,32 +167,17 @@ fn to_wire<'a>(model: &'a str, req: &'a Request, json_mode: bool) -> WireRequest
         tools: req
             .tools
             .iter()
-            .map(|t| WireTool {
-                kind: "function",
-                function: WireToolFn {
-                    name: &t.name,
-                    description: &t.description,
-                    parameters: &t.parameters,
-                },
-            })
+            .map(|t| WireTool { kind: "function", function: WireToolFn { name: &t.name, description: &t.description, parameters: &t.parameters } })
             .collect(),
         temperature: req.temperature,
         max_tokens: req.max_tokens,
-        response_format: json_mode.then_some(ResponseFormat {
-            kind: "json_object",
-        }),
+        response_format: json_mode.then_some(ResponseFormat { kind: "json_object" }),
     }
 }
 
 impl OpenAi {
-    async fn once(
-        &self,
-        model: &str,
-        req: &Request,
-        json_mode: bool,
-    ) -> Result<Response, LlmError> {
-        let body = serde_json::to_vec(&to_wire(model, req, json_mode))
-            .map_err(|e| LlmError::new(Kind::BadRequest, format!("encode request: {e}")))?;
+    async fn once(&self, model: &str, req: &Request, json_mode: bool) -> Result<Response, LlmError> {
+        let body = serde_json::to_vec(&to_wire(model, req, json_mode)).map_err(|e| LlmError::new(Kind::BadRequest, format!("encode request: {e}")))?;
         let mut rb = self
             .client
             .post(format!("{}/chat/completions", self.cfg.base_url))
@@ -212,59 +187,28 @@ impl OpenAi {
         if !self.cfg.api_key.is_empty() {
             rb = rb.bearer_auth(&self.cfg.api_key);
         }
-        let res = rb
-            .send()
-            .await
-            .map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let res = rb.send().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
         let status = res.status().as_u16();
-        let retry_after = res
-            .headers()
-            .get("retry-after")
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_string);
-        let raw = res
-            .bytes()
-            .await
-            .map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let retry_after = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
+        let raw = res.bytes().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
         if raw.len() > 2 << 20 {
             return Err(LlmError::new(Kind::InvalidOutput, "response too large"));
         }
         if status >= 400 {
-            return Err(status_error(
-                status,
-                provider_message(&raw),
-                retry_after.as_deref(),
-            ));
+            return Err(status_error(status, provider_message(&raw), retry_after.as_deref()));
         }
-        let wire: WireResponse = serde_json::from_slice(&raw)
-            .map_err(|_| LlmError::new(Kind::InvalidOutput, "response is not valid JSON"))?;
+        let wire: WireResponse = serde_json::from_slice(&raw).map_err(|_| LlmError::new(Kind::InvalidOutput, "response is not valid JSON"))?;
         if let Some(e) = wire.error {
             return Err(LlmError::new(Kind::Unavailable, e.message));
         }
         let Some(choice) = wire.choices.into_iter().next() else {
-            return Err(LlmError::new(
-                Kind::InvalidOutput,
-                "response has no choices",
-            ));
+            return Err(LlmError::new(Kind::InvalidOutput, "response has no choices"));
         };
-        let mut out = Response {
-            model: wire.model,
-            content: choice.message.content.unwrap_or_default(),
-            tool_calls: vec![],
-        };
+        let mut out = Response { model: wire.model, content: choice.message.content.unwrap_or_default(), tool_calls: vec![] };
         for tc in choice.message.tool_calls {
             let args = tc.function.arguments.unwrap_or_default();
-            let args = if args.trim().is_empty() {
-                "{}".to_string()
-            } else {
-                args
-            };
-            out.tool_calls.push(ToolCall {
-                id: tc.id,
-                name: tc.function.name,
-                arguments: raw_json(&args),
-                provider_data: tc.extra_content,
-            });
+            let args = if args.trim().is_empty() { "{}".to_string() } else { args };
+            out.tool_calls.push(ToolCall { id: tc.id, name: tc.function.name, arguments: raw_json(&args), provider_data: tc.extra_content });
         }
         if out.content.is_empty() && out.tool_calls.is_empty() {
             return Err(LlmError::new(Kind::InvalidOutput, "empty response"));
@@ -275,43 +219,26 @@ impl OpenAi {
     /// One model, retrying transient failures with backoff. Fallback models get one retry so a
     /// full outage still ends within the agent budget.
     async fn generate_model(&self, model: &str, req: &Request) -> Result<Response, LlmError> {
-        let retries = if model == self.cfg.model {
-            self.cfg.tuning.max_retries
-        } else {
-            self.cfg.tuning.max_retries.min(1)
-        };
+        let retries = if model == self.cfg.model { self.cfg.tuning.max_retries } else { self.cfg.tuning.max_retries.min(1) };
         let mut json_mode = req.json;
         let mut attempt = 0u32;
         let mut last: Option<LlmError> = None;
         while attempt <= retries {
             if let Some(l) = &last {
                 let d = backoff_delay(self.cfg.tuning.base_backoff, attempt, l);
-                progress(format!(
-                    "{model} returned {}; retrying in {:.1}s…",
-                    l.kind.as_str(),
-                    d.as_secs_f64()
-                ));
+                progress(format!("{model} returned {}; retrying in {:.1}s…", l.kind.as_str(), d.as_secs_f64()));
                 tokio::time::sleep(d).await;
             }
             let started = Instant::now();
             let r = self.once(model, req, json_mode).await;
             if let Some(t) = trace() {
-                t.add(
-                    "attempt",
-                    model,
-                    started,
-                    r.as_ref().err().map(LlmError::label),
-                    &format!("attempt {}", attempt + 1),
-                );
+                t.add("attempt", model, started, r.as_ref().err().map(LlmError::label), &format!("attempt {}", attempt + 1));
             }
             match r {
                 Ok(resp) => return Ok(resp),
                 Err(e) => {
                     // Some compatible servers reject response_format; retry once without it.
-                    if e.kind == Kind::BadRequest
-                        && json_mode
-                        && e.message.to_lowercase().contains("response_format")
-                    {
+                    if e.kind == Kind::BadRequest && json_mode && e.message.to_lowercase().contains("response_format") {
                         json_mode = false;
                         continue;
                     }
@@ -344,11 +271,7 @@ impl Provider for OpenAi {
                     return Ok(r);
                 }
                 Err(e) if e.transient() && i + 1 < n => {
-                    progress(format!(
-                        "{model} is {}; trying fallback model {}…",
-                        e.kind.as_str(),
-                        models[i + 1]
-                    ));
+                    progress(format!("{model} is {}; trying fallback model {}…", e.kind.as_str(), models[i + 1]));
                     last = Some(e);
                 }
                 Err(e) => return Err(e),
@@ -375,20 +298,13 @@ mod tests {
         asst.tool_calls.push(tc);
         let req = Request {
             messages: vec![Message::new(Role::User, "hi"), asst],
-            tools: vec![ToolSpec {
-                name: "t".into(),
-                description: "d".into(),
-                parameters: raw_json(r#"{"type":"object"}"#),
-            }],
+            tools: vec![ToolSpec { name: "t".into(), description: "d".into(), parameters: raw_json(r#"{"type":"object"}"#) }],
             json: true,
             ..Default::default()
         };
         let v: serde_json::Value = serde_json::to_value(to_wire("m", &req, true)).unwrap();
         assert_eq!(v["messages"][1]["content"], serde_json::Value::Null);
-        assert_eq!(
-            v["messages"][1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"],
-            "sig"
-        );
+        assert_eq!(v["messages"][1]["tool_calls"][0]["extra_content"]["google"]["thought_signature"], "sig");
         assert_eq!(v["response_format"]["type"], "json_object");
         assert_eq!(v["tools"][0]["type"], "function");
     }

@@ -22,11 +22,7 @@ impl Validation {
 
     /// Returns `Err(AppError::Validation)` when any problem was recorded.
     pub fn into_result(self) -> Result<(), AppError> {
-        if self.0.is_empty() {
-            Ok(())
-        } else {
-            Err(AppError::Validation(self))
-        }
+        if self.0.is_empty() { Ok(()) } else { Err(AppError::Validation(self)) }
     }
 }
 

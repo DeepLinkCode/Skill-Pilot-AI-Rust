@@ -21,13 +21,7 @@ pub enum Status {
 }
 
 impl Status {
-    pub const ALL: [Status; 5] = [
-        Status::NotStarted,
-        Status::InProgress,
-        Status::Completed,
-        Status::Blocked,
-        Status::Skipped,
-    ];
+    pub const ALL: [Status; 5] = [Status::NotStarted, Status::InProgress, Status::Completed, Status::Blocked, Status::Skipped];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -81,11 +75,7 @@ pub enum TransitionError {
 
 /// Validates moving a step between statuses. `prereqs_done` reports whether every in-path
 /// prerequisite is completed or skipped.
-pub fn check_transition(
-    from: Status,
-    to: Status,
-    prereqs_done: bool,
-) -> Result<(), TransitionError> {
+pub fn check_transition(from: Status, to: Status, prereqs_done: bool) -> Result<(), TransitionError> {
     if !from.allowed().contains(&to) {
         return Err(TransitionError::NotAllowed(from.label(), to.label()));
     }
@@ -124,11 +114,7 @@ pub fn plan(g: &Graph, res: &GapResult, p: &Prefs) -> Vec<Draft> {
             target_level: it.target,
             implied: it.implied,
             required_by: it.required_by.clone(),
-            prerequisites: g
-                .prerequisite_closure(&[it.skill_id])
-                .into_iter()
-                .filter(|p| in_path.contains(p))
-                .collect(),
+            prerequisites: g.prerequisite_closure(&[it.skill_id]).into_iter().filter(|p| in_path.contains(p)).collect(),
             content: generate(g, it.skill_id, it.current, it.target, &it.required_by, p),
             status: Status::NotStarted,
             carried_from: None,
@@ -184,25 +170,15 @@ impl Summary {
 /// A completed step whose target already satisfies the new target is carried over as completed;
 /// otherwise the new step starts at the previously reached level. In-progress, blocked and
 /// skipped steps keep their status and content. Completed work that drops out is Preserved.
-pub fn replan(
-    g: &Graph,
-    drafts: Vec<Draft>,
-    prev: &[PrevStep],
-    p: &Prefs,
-) -> (Vec<Draft>, Summary) {
+pub fn replan(g: &Graph, drafts: Vec<Draft>, prev: &[PrevStep], p: &Prefs) -> (Vec<Draft>, Summary) {
     let mut sum = Summary::default();
     let old: HashMap<i32, &PrevStep> = prev.iter().map(|s| (s.skill_id, s)).collect();
     let mut used = HashSet::new();
-    let ch = |id: i32, note: String| Change {
-        skill_id: id,
-        name: g.name(id),
-        note,
-    };
+    let ch = |id: i32, note: String| Change { skill_id: id, name: g.name(id), note };
     let mut out = Vec::with_capacity(drafts.len());
     for mut d in drafts {
         let Some(o) = old.get(&d.skill_id) else {
-            sum.added
-                .push(ch(d.skill_id, "new gap for this goal".into()));
+            sum.added.push(ch(d.skill_id, "new gap for this goal".into()));
             out.push(d);
             continue;
         };
@@ -214,37 +190,24 @@ pub fn replan(
             d.target_level = o.target_level;
             d.started_at = o.started_at;
             d.completed_at = o.completed_at;
-            sum.kept
-                .push(ch(d.skill_id, "completed step carried over".into()));
+            sum.kept.push(ch(d.skill_id, "completed step carried over".into()));
         } else if o.status == Status::Completed {
             let from = d.from_level.max(o.target_level);
             d.from_level = from;
             d.content = generate(g, d.skill_id, from, d.target_level, &d.required_by, p);
-            sum.added.push(ch(
-                d.skill_id,
-                format!(
-                    "target raised to {}; continues from {}",
-                    d.target_level, from
-                ),
-            ));
+            sum.added.push(ch(d.skill_id, format!("target raised to {}; continues from {}", d.target_level, from)));
         } else if o.target_level == d.target_level {
             d.status = o.status;
             d.content = o.content.clone();
             d.from_level = o.from_level;
             d.started_at = o.started_at;
-            sum.kept.push(ch(
-                d.skill_id,
-                format!("kept with status {}", o.status.label()),
-            ));
+            sum.kept.push(ch(d.skill_id, format!("kept with status {}", o.status.label())));
         } else {
             if o.status == Status::InProgress {
                 d.status = Status::InProgress;
                 d.started_at = o.started_at;
             }
-            sum.kept.push(ch(
-                d.skill_id,
-                format!("target changed {} → {}", o.target_level, d.target_level),
-            ));
+            sum.kept.push(ch(d.skill_id, format!("target changed {} → {}", o.target_level, d.target_level)));
         }
         d.carried_from = Some(o.id);
         out.push(d);
@@ -254,21 +217,12 @@ pub fn replan(
             continue;
         }
         if o.status == Status::Completed {
-            sum.preserved.push(ch(
-                o.skill_id,
-                "completed earlier; no longer required, kept in history".into(),
-            ));
+            sum.preserved.push(ch(o.skill_id, "completed earlier; no longer required, kept in history".into()));
         } else {
-            sum.dropped
-                .push(ch(o.skill_id, "not needed for the new goal".into()));
+            sum.dropped.push(ch(o.skill_id, "not needed for the new goal".into()));
         }
     }
-    for l in [
-        &mut sum.kept,
-        &mut sum.added,
-        &mut sum.dropped,
-        &mut sum.preserved,
-    ] {
+    for l in [&mut sum.kept, &mut sum.added, &mut sum.dropped, &mut sum.preserved] {
         l.sort_by(|a, b| a.name.cmp(&b.name));
     }
     (out, sum)
@@ -282,37 +236,18 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn g() -> Graph {
-        let s = |id, name: &str| Skill {
-            id,
-            name: name.into(),
-            parent_id: None,
-            source: Source::Official,
-        };
-        Graph::new(
-            vec![s(1, "HTML"), s(2, "CSS"), s(3, "React"), s(4, "Go")],
-            &BTreeMap::from([(3, vec![2]), (2, vec![1])]),
-        )
-        .unwrap()
+        let s = |id, name: &str| Skill { id, name: name.into(), parent_id: None, source: Source::Official };
+        Graph::new(vec![s(1, "HTML"), s(2, "CSS"), s(3, "React"), s(4, "Go")], &BTreeMap::from([(3, vec![2]), (2, vec![1])])).unwrap()
     }
 
     fn prefs() -> Prefs {
-        Prefs {
-            learning_style: "hands-on".into(),
-            hours_per_week: 6,
-        }
+        Prefs { learning_style: "hands-on".into(), hours_per_week: 6 }
     }
 
     #[test]
     fn plan_orders_prerequisites_first_with_in_path_prereqs() {
         let g = g();
-        let r = analyze(
-            &g,
-            &HashMap::new(),
-            &[Requirement {
-                skill_id: 3,
-                target: Level::INTERMEDIATE,
-            }],
-        );
+        let r = analyze(&g, &HashMap::new(), &[Requirement { skill_id: 3, target: Level::INTERMEDIATE }]);
         let d = plan(&g, &r, &prefs());
         assert_eq!(d.iter().map(|d| d.skill_id).collect::<Vec<_>>(), [1, 2, 3]);
         assert_eq!(d[2].prerequisites, [1, 2]);
@@ -323,20 +258,7 @@ mod tests {
     fn replan_carries_completed_and_reports_changes() {
         let g = g();
         let p = prefs();
-        let r = analyze(
-            &g,
-            &HashMap::new(),
-            &[
-                Requirement {
-                    skill_id: 3,
-                    target: Level::INTERMEDIATE,
-                },
-                Requirement {
-                    skill_id: 4,
-                    target: Level::BASIC,
-                },
-            ],
-        );
+        let r = analyze(&g, &HashMap::new(), &[Requirement { skill_id: 3, target: Level::INTERMEDIATE }, Requirement { skill_id: 4, target: Level::BASIC }]);
         let drafts = plan(&g, &r, &p);
         let prev = vec![
             PrevStep {
@@ -387,10 +309,7 @@ mod tests {
         assert_eq!(by[&3].status, Status::NotStarted);
         assert_eq!(by[&3].from_level, Level::BASIC);
         assert_eq!(by[&2].status, Status::InProgress);
-        assert_eq!(
-            sum.added.iter().map(|c| c.skill_id).collect::<Vec<_>>(),
-            [4, 3]
-        );
+        assert_eq!(sum.added.iter().map(|c| c.skill_id).collect::<Vec<_>>(), [4, 3]);
         assert_eq!(sum.preserved.len(), 1);
         assert!(!sum.is_empty());
     }
@@ -399,15 +318,9 @@ mod tests {
     fn transition_table() {
         use Status::*;
         assert!(check_transition(NotStarted, InProgress, true).is_ok());
-        assert_eq!(
-            check_transition(NotStarted, InProgress, false),
-            Err(TransitionError::Prerequisites)
-        );
+        assert_eq!(check_transition(NotStarted, InProgress, false), Err(TransitionError::Prerequisites));
         assert!(check_transition(NotStarted, Skipped, false).is_ok());
-        assert!(matches!(
-            check_transition(Completed, Skipped, true),
-            Err(TransitionError::NotAllowed(..))
-        ));
+        assert!(matches!(check_transition(Completed, Skipped, true), Err(TransitionError::NotAllowed(..))));
         assert!(check_transition(Completed, InProgress, true).is_ok());
         assert_eq!(Status::parse("in_progress"), Some(InProgress));
         assert_eq!(Status::parse("done"), None);

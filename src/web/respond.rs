@@ -59,32 +59,16 @@ pub fn redirect(h: &HeaderMap, path: &str) -> Response {
 
 /// Non-HTMX form posts return to the referring page (same host only) with a flash message.
 pub fn back(h: &HeaderMap, fallback: &str, msg: &str) -> Response {
-    let host = h
-        .get(header::HOST)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
+    let host = h.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
     let mut target = h
         .get(header::REFERER)
         .and_then(|v| v.to_str().ok())
         .and_then(|r| url::Url::parse(r).ok())
-        .filter(|u| {
-            u.host_str()
-                .map(|x| {
-                    u.port()
-                        .map(|p| format!("{x}:{p}"))
-                        .unwrap_or_else(|| x.into())
-                })
-                .as_deref()
-                == Some(host)
-                && !u.path().is_empty()
-        })
+        .filter(|u| u.host_str().map(|x| u.port().map(|p| format!("{x}:{p}")).unwrap_or_else(|| x.into())).as_deref() == Some(host) && !u.path().is_empty())
         .map(|u| u.path().to_string())
         .unwrap_or_else(|| fallback.to_string());
     if !msg.is_empty() {
-        target.push_str(&format!(
-            "?flash={}",
-            url::form_urlencoded::byte_serialize(msg.as_bytes()).collect::<String>()
-        ));
+        target.push_str(&format!("?flash={}", url::form_urlencoded::byte_serialize(msg.as_bytes()).collect::<String>()));
     }
     Redirect::to(&target).into_response()
 }
@@ -95,16 +79,10 @@ pub fn status_for(err: &AppError, path: &str) -> (StatusCode, String) {
         AppError::Validation(v) => (StatusCode::UNPROCESSABLE_ENTITY, v.to_string()),
         AppError::NotFound => (StatusCode::NOT_FOUND, "Not found.".into()),
         AppError::Conflict(m) => (StatusCode::CONFLICT, m.clone()),
-        AppError::Timeout => (
-            StatusCode::GATEWAY_TIMEOUT,
-            "The request took too long. Please try again.".into(),
-        ),
+        AppError::Timeout => (StatusCode::GATEWAY_TIMEOUT, "The request took too long. Please try again.".into()),
         AppError::Internal(e) => {
             tracing::error!(%path, err = %e, "request failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Something went wrong on our side. Please try again.".into(),
-            )
+            (StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.".into())
         }
     }
 }
@@ -133,8 +111,7 @@ impl Ctx {
             if let Ok(v) = HeaderValue::from_str(&toast_header(&msg, "error")) {
                 r.headers_mut().insert("hx-trigger", v);
             }
-            r.headers_mut()
-                .insert("hx-reswap", HeaderValue::from_static("none"));
+            r.headers_mut().insert("hx-reswap", HeaderValue::from_static("none"));
             return r;
         }
         if self.method == axum::http::Method::GET {
@@ -145,17 +122,8 @@ impl Ctx {
 }
 
 pub fn error_page(theme: &str, code: StatusCode, msg: &str) -> Response {
-    let mut r = html(
-        code,
-        super::views::layout::error_page(
-            theme,
-            code.as_u16(),
-            code.canonical_reason().unwrap_or("Error"),
-            msg,
-        ),
-    );
-    r.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let mut r = html(code, super::views::layout::error_page(theme, code.as_u16(), code.canonical_reason().unwrap_or("Error"), msg));
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     r
 }
 
@@ -173,11 +141,7 @@ impl Form {
     }
 
     pub fn get(&self, k: &str) -> &str {
-        self.0
-            .get(k)
-            .and_then(|v| v.first())
-            .map(String::as_str)
-            .unwrap_or("")
+        self.0.get(k).and_then(|v| v.first()).map(String::as_str).unwrap_or("")
     }
 
     pub fn all(&self, k: &str) -> &[String] {
@@ -189,8 +153,7 @@ impl Form {
         if v.is_empty() {
             return Ok(default);
         }
-        v.parse()
-            .map_err(|_| AppError::invalid(k, "must be a whole number"))
+        v.parse().map_err(|_| AppError::invalid(k, "must be a whole number"))
     }
 
     pub fn float(&self, k: &str) -> Result<f64, AppError> {
@@ -198,10 +161,7 @@ impl Form {
         if v.is_empty() {
             return Ok(0.0);
         }
-        v.parse::<f64>()
-            .ok()
-            .filter(|f| f.is_finite())
-            .ok_or_else(|| AppError::invalid(k, "must be a number"))
+        v.parse::<f64>().ok().filter(|f| f.is_finite()).ok_or_else(|| AppError::invalid(k, "must be a number"))
     }
 }
 

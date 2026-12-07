@@ -79,10 +79,7 @@ pub struct GapResult {
 impl GapResult {
     /// Items that are not met, in learning order.
     pub fn gaps(&self) -> Vec<&Item> {
-        self.items
-            .iter()
-            .filter(|i| i.status != Status::Met)
-            .collect()
+        self.items.iter().filter(|i| i.status != Status::Met).collect()
     }
 
     pub fn item(&self, skill_id: i32) -> Option<&Item> {
@@ -154,11 +151,7 @@ pub fn analyze(g: &Graph, current: &HashMap<i32, Level>, reqs: &[Requirement]) -
                     name: g.name(p),
                     current: cur,
                     target: IMPLIED_LEVEL,
-                    status: if cur == Level::NONE {
-                        Status::Missing
-                    } else {
-                        Status::Partial
-                    },
+                    status: if cur == Level::NONE { Status::Missing } else { Status::Partial },
                     implied: true,
                     required_by: vec![],
                     prerequisites: g.prerequisites(p),
@@ -175,20 +168,10 @@ pub fn analyze(g: &Graph, current: &HashMap<i32, Level>, reqs: &[Requirement]) -
     let ids: Vec<i32> = items.keys().copied().collect();
     let order = g.topo_order(&ids, |a, b| {
         let (x, y) = (&items[&a], &items[&b]);
-        x.depth
-            .cmp(&y.depth)
-            .then(y.delta().cmp(&x.delta()))
-            .then(x.name.cmp(&y.name))
+        x.depth.cmp(&y.depth).then(y.delta().cmp(&x.delta())).then(x.name.cmp(&y.name))
     });
-    res.items = order
-        .into_iter()
-        .map(|id| items.remove(&id).expect("ordered id exists"))
-        .collect();
-    res.coverage_pct = if sum_target > 0 {
-        sum_have * 100 / sum_target
-    } else {
-        100
-    };
+    res.items = order.into_iter().map(|id| items.remove(&id).expect("ordered id exists")).collect();
+    res.coverage_pct = if sum_target > 0 { sum_have * 100 / sum_target } else { 100 };
     res
 }
 
@@ -198,33 +181,15 @@ mod tests {
     use crate::skills::{Skill, Source};
 
     fn g() -> Graph {
-        let s = |id, name: &str| Skill {
-            id,
-            name: name.into(),
-            parent_id: None,
-            source: Source::Official,
-        };
+        let s = |id, name: &str| Skill { id, name: name.into(), parent_id: None, source: Source::Official };
         let pre = BTreeMap::from([(3, vec![2]), (2, vec![1])]);
-        Graph::new(
-            vec![s(1, "HTML"), s(2, "CSS"), s(3, "React"), s(4, "Go")],
-            &pre,
-        )
-        .unwrap()
+        Graph::new(vec![s(1, "HTML"), s(2, "CSS"), s(3, "React"), s(4, "Go")], &pre).unwrap()
     }
 
     #[test]
     fn classifies_and_adds_implied_prerequisites() {
         let cur = HashMap::from([(4, Level::ADVANCED), (1, Level::BEGINNER)]);
-        let reqs = [
-            Requirement {
-                skill_id: 3,
-                target: Level::INTERMEDIATE,
-            },
-            Requirement {
-                skill_id: 4,
-                target: Level::INTERMEDIATE,
-            },
-        ];
+        let reqs = [Requirement { skill_id: 3, target: Level::INTERMEDIATE }, Requirement { skill_id: 4, target: Level::INTERMEDIATE }];
         let r = analyze(&g(), &cur, &reqs);
         assert_eq!((r.met, r.partial, r.missing, r.implied), (1, 0, 1, 2));
         let names: Vec<_> = r.gaps().iter().map(|i| i.name.as_str()).collect();
@@ -236,20 +201,7 @@ mod tests {
 
     #[test]
     fn no_requirements_is_full_coverage_and_bad_targets_are_ignored() {
-        let r = analyze(
-            &g(),
-            &HashMap::new(),
-            &[
-                Requirement {
-                    skill_id: 99,
-                    target: Level::BASIC,
-                },
-                Requirement {
-                    skill_id: 1,
-                    target: Level(9),
-                },
-            ],
-        );
+        let r = analyze(&g(), &HashMap::new(), &[Requirement { skill_id: 99, target: Level::BASIC }, Requirement { skill_id: 1, target: Level(9) }]);
         assert_eq!(r.coverage_pct, 100);
         assert!(r.items.is_empty());
     }
@@ -257,22 +209,8 @@ mod tests {
     #[test]
     fn requirement_change_recalculates() {
         let cur = HashMap::from([(4, Level::BASIC)]);
-        let a = analyze(
-            &g(),
-            &cur,
-            &[Requirement {
-                skill_id: 4,
-                target: Level::BASIC,
-            }],
-        );
-        let b = analyze(
-            &g(),
-            &cur,
-            &[Requirement {
-                skill_id: 4,
-                target: Level::EXPERT,
-            }],
-        );
+        let a = analyze(&g(), &cur, &[Requirement { skill_id: 4, target: Level::BASIC }]);
+        let b = analyze(&g(), &cur, &[Requirement { skill_id: 4, target: Level::EXPERT }]);
         assert_eq!(a.met, 1);
         assert_eq!(b.partial, 1);
         assert_eq!(b.coverage_pct, 40);

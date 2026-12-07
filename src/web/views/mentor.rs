@@ -14,11 +14,8 @@ use crate::roadmap::{Path, Step};
 const SWAP: &str = "outerHTML";
 
 pub fn mentor(c: &Chrome, messages: &[Message], next: Option<&Step>) -> Markup {
-    let mut sugg = vec![
-        "What skills am I missing for my goal?".to_string(),
-        "What should I do next?".into(),
-        "Give me a coding challenge for my next step".into(),
-    ];
+    let mut sugg =
+        vec!["What skills am I missing for my goal?".to_string(), "What should I do next?".into(), "Give me a coding challenge for my next step".into()];
     if let Some(n) = next {
         sugg.push(format!("Why does {} matter for my goal?", n.skill_name));
     }
@@ -203,13 +200,7 @@ pub struct LibraryItem {
     pub has_guide: bool,
 }
 
-pub fn library(
-    c: &Chrome,
-    path: Option<&Path>,
-    items: &[LibraryItem],
-    selected: Option<usize>,
-    guide: Option<&Guide>,
-) -> Markup {
+pub fn library(c: &Chrome, path: Option<&Path>, items: &[LibraryItem], selected: Option<usize>, guide: Option<&Guide>) -> Markup {
     layout(
         c,
         html! {
@@ -414,11 +405,7 @@ pub struct AiSettingsData {
 }
 
 fn api_label(api: &str) -> &'static str {
-    if api == "anthropic" {
-        "Anthropic"
-    } else {
-        "OpenAI-compatible"
-    }
+    if api == "anthropic" { "Anthropic" } else { "OpenAI-compatible" }
 }
 
 pub fn ai_settings(c: &Chrome, d: &AiSettingsData) -> Markup {
@@ -492,11 +479,7 @@ pub fn ai_settings(c: &Chrome, d: &AiSettingsData) -> Markup {
 
 fn chain_row(i: usize, providers: &[ProviderRow], cur: Option<&ChainItem>) -> Markup {
     let cur_id = cur.map(|c| c.provider_id).unwrap_or(0);
-    let list_id = if cur_id != 0 {
-        cur_id
-    } else {
-        providers.first().map(|p| p.id).unwrap_or(0)
-    };
+    let list_id = if cur_id != 0 { cur_id } else { providers.first().map(|p| p.id).unwrap_or(0) };
     html! {
         div.chain-row {
             span.chain-pos { @if i == 0 { "Primary" } @else { "Fallback " (i) } }

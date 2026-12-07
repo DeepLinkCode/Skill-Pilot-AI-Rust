@@ -7,19 +7,11 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
 fn unesc(s: &str) -> String {
-    s.replace("&#39;", "'")
-        .replace("&quot;", "\"")
-        .replace("&gt;", ">")
-        .replace("&lt;", "<")
-        .replace("&amp;", "&")
+    s.replace("&#39;", "'").replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
 }
 
 pub fn render(src: &str) -> String {
@@ -53,10 +45,7 @@ pub fn render(src: &str) -> String {
                 code.push(lines[i]);
                 i += 1;
             }
-            b.push_str(&format!(
-                "<pre><code>{}</code></pre>",
-                esc(&code.join("\n"))
-            ));
+            b.push_str(&format!("<pre><code>{}</code></pre>", esc(&code.join("\n"))));
         } else if t.is_empty() {
             flush(&mut b, &mut para);
             close(&mut b, &mut list);
@@ -86,10 +75,7 @@ pub fn render(src: &str) -> String {
                 list = "ol";
             }
             b.push_str(&format!("<li>{}</li>", inline(item)));
-        } else if !list.is_empty()
-            && (line.starts_with("  ") || line.starts_with('\t'))
-            && b.ends_with("</li>")
-        {
+        } else if !list.is_empty() && (line.starts_with("  ") || line.starts_with('\t')) && b.ends_with("</li>") {
             // Continuation of the previous list item.
             b.truncate(b.len() - 5);
             b.push_str(&format!(" {}</li>", inline(t)));
@@ -105,10 +91,7 @@ pub fn render(src: &str) -> String {
 }
 
 fn bullet(s: &str) -> Option<&str> {
-    ["* ", "- ", "• "]
-        .iter()
-        .find_map(|p| s.strip_prefix(p))
-        .map(str::trim)
+    ["* ", "- ", "• "].iter().find_map(|p| s.strip_prefix(p)).map(str::trim)
 }
 
 fn ordered(s: &str) -> Option<&str> {
@@ -126,11 +109,7 @@ fn inline(s: &str) -> String {
         if i % 2 == 1 && i < n - 1 {
             b.push_str(&format!("<code>{}</code>", esc(p)));
         } else {
-            let p = if i % 2 == 1 {
-                format!("`{p}")
-            } else {
-                p.to_string()
-            };
+            let p = if i % 2 == 1 { format!("`{p}") } else { p.to_string() };
             b.push_str(&links(&emphasis(&esc(&p))));
         }
     }
@@ -169,23 +148,15 @@ fn wrap_pairs(s: &str, delim: &str, open: &str, close: &str) -> String {
     }
 }
 
-static LINK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\[([^\[\]]{1,200})\]\((https://[^\s()<>"]+)\)"#).expect("regex")
-});
+static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\[([^\[\]]{1,200})\]\((https://[^\s()<>"]+)\)"#).expect("regex"));
 
 /// Only https links become anchors (new tab, no referrer); anything else stays literal.
 fn links(s: &str) -> String {
-    LINK.replace_all(s, |c: &regex::Captures| {
-        match url::Url::parse(&unesc(&c[2])) {
-            Ok(u) if u.scheme() == "https" && u.host().is_some() && u.username().is_empty() => {
-                format!(
-                    r#"<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>"#,
-                    esc(u.as_str()),
-                    &c[1]
-                )
-            }
-            _ => c[0].to_string(),
+    LINK.replace_all(s, |c: &regex::Captures| match url::Url::parse(&unesc(&c[2])) {
+        Ok(u) if u.scheme() == "https" && u.host().is_some() && u.username().is_empty() => {
+            format!(r#"<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>"#, esc(u.as_str()), &c[1])
         }
+        _ => c[0].to_string(),
     })
     .into_owned()
 }
@@ -196,9 +167,7 @@ mod tests {
 
     #[test]
     fn escapes_and_formats() {
-        let h = render(
-            "# Title\n**bold** and *it* `<b>`\n\n- one\n- two\n\n1. a\n2. b\n```\n<script>\n```",
-        );
+        let h = render("# Title\n**bold** and *it* `<b>`\n\n- one\n- two\n\n1. a\n2. b\n```\n<script>\n```");
         assert_eq!(
             h,
             "<h4>Title</h4><p><strong>bold</strong> and <em>it</em> <code>&lt;b&gt;</code></p><ul><li>one</li><li>two</li></ul><ol><li>a</li><li>b</li></ol><pre><code>&lt;script&gt;</code></pre>"
@@ -207,10 +176,7 @@ mod tests {
 
     #[test]
     fn only_https_links() {
-        assert!(
-            render("[Go](https://go.dev/doc)")
-                .contains(r#"<a href="https://go.dev/doc" target="_blank""#)
-        );
+        assert!(render("[Go](https://go.dev/doc)").contains(r#"<a href="https://go.dev/doc" target="_blank""#));
         assert!(!render("[x](javascript:alert(1))").contains("<a"));
         assert!(!render("[x](http://plain.example)").contains("<a"));
         assert!(!render("<img src=x onerror=alert(1)>").contains("<img"));
