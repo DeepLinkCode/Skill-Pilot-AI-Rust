@@ -3,3 +3,4 @@
 *.exe
 /tmp/
 scorecard.md
+/target-test
