@@ -243,6 +243,25 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .9; }
 input:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
 select { width: auto; min-width: 8rem; }
 label select { width: 100%; }
+/* Selects look like dropdowns in both themes: our own chevron, themed list colours. The native
+   arrow and popup follow the OS scheme otherwise, so color-scheme is pinned to the page theme. */
+input, select, textarea { color-scheme: inherit; }
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 2rem;
+  background-image: var(--chevron); background-repeat: no-repeat; background-position: right .65rem center; background-size: .7rem;
+}
+select option { background: var(--input-bg); color: var(--text); }
+:root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7a90' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* Themed autocomplete menu (app.js) replacing the OS-coloured native datalist popup. */
+.ac-wrap { position: relative; display: block; flex: 1; min-width: 180px; }
+.ac-wrap > input { width: 100%; }
+.ac-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60; margin: 0; padding: .3rem; list-style: none; max-height: 16rem; overflow-y: auto;
+  min-width: 220px; background: var(--surface); color: var(--text); border: 1px solid var(--border-2); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); }
+.ac-item { display: flex; flex-direction: column; gap: .1rem; padding: .45rem .6rem; border-radius: 6px; cursor: pointer; font-size: var(--fs-sm); }
+.ac-item:hover, .ac-item.on { background: var(--accent-soft); }
+.ac-value { font-weight: 600; overflow-wrap: anywhere; }
+.ac-label { color: var(--muted); font-size: var(--fs-xs); }
+.btn:disabled, .btn[disabled] { opacity: .55; cursor: not-allowed; }
 textarea { resize: vertical; font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.5; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--accent); }
 input[aria-invalid="true"] { border-color: var(--bad); }

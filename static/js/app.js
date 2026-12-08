@@ -241,13 +241,13 @@
     var sel = e.target;
     if (!sel || !sel.getAttribute || !sel.getAttribute("data-model-list")) return;
     var input = document.getElementById(sel.getAttribute("data-model-list"));
-    if (input) input.setAttribute("list", "models-" + sel.value);
+    if (input) { input.removeAttribute("list"); input.setAttribute("data-list", "models-" + sel.value); }
   });
   document.addEventListener("change", function (e) {
     var sel = e.target;
     if (!sel || sel.name !== "provider_id" || !sel.form || !sel.form.classList.contains("test-form")) return;
     var input = sel.form.querySelector("[name=model]");
-    if (input) input.setAttribute("list", "models-" + sel.value);
+    if (input) { input.removeAttribute("list"); input.setAttribute("data-list", "models-" + sel.value); }
   });
 
   // Avatars: if a picture fails (no Gravatar, expired provider URL), reveal the initials.
@@ -255,6 +255,106 @@
     var t = e.target;
     if (t && t.tagName === "IMG" && t.hasAttribute("data-avatar")) t.classList.add("failed");
   }, true);
+
+  // Themed autocomplete. Native <datalist> popups are drawn by the browser in the OS colour
+  // scheme (black on a dark OS even in Light theme), so inputs with list= get our own menu built
+  // from the same <datalist> options. Without JS the native datalist still works.
+  var acMenu = null, acInput = null, acItems = [], acIndex = -1;
+  function acClose() {
+    if (acMenu) acMenu.remove();
+    acMenu = null; acInput = null; acItems = []; acIndex = -1;
+  }
+  function acPick(i) {
+    if (!acInput || !acItems[i]) return;
+    acInput.value = acItems[i].value;
+    acInput.dispatchEvent(new Event("change", { bubbles: true }));
+    acClose();
+  }
+  function acHighlight(i) {
+    if (!acMenu) return;
+    acIndex = i;
+    acMenu.querySelectorAll(".ac-item").forEach(function (el, j) {
+      el.classList.toggle("on", j === i);
+      if (j === i) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+  function acOpen(input) {
+    var id = input.getAttribute("data-list") || input.getAttribute("list");
+    var dl = id && document.getElementById(id);
+    if (!dl) { acClose(); return; }
+    if (input.getAttribute("list")) { input.setAttribute("data-list", id); input.removeAttribute("list"); }
+    var q = input.value.trim().toLowerCase();
+    var opts = Array.prototype.slice.call(dl.querySelectorAll("option")).map(function (o) {
+      return { value: o.value, label: (o.textContent || "").trim() };
+    }).filter(function (o) { return !q || o.value.toLowerCase().indexOf(q) >= 0 || o.label.toLowerCase().indexOf(q) >= 0; }).slice(0, 50);
+    if (!acMenu || acInput !== input) {
+      acClose();
+      acMenu = document.createElement("ul");
+      acMenu.className = "ac-menu";
+      acMenu.setAttribute("role", "listbox");
+      // The menu sits inside a relative wrapper right after the input, so no positioning
+      // numbers are needed (the CSP forbids inline styles).
+      var wrap = input.parentElement;
+      if (!wrap.classList.contains("ac-wrap")) {
+        wrap = document.createElement("span");
+        wrap.className = "ac-wrap";
+        input.parentElement.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        input.focus();
+      }
+      wrap.appendChild(acMenu);
+      acInput = input;
+    }
+    acItems = opts;
+    acIndex = -1;
+    acMenu.textContent = "";
+    if (!opts.length) { acClose(); return; }
+    opts.forEach(function (o, i) {
+      var li = document.createElement("li");
+      li.className = "ac-item";
+      li.setAttribute("role", "option");
+      var v = document.createElement("span"); v.className = "ac-value"; v.textContent = o.value; li.appendChild(v);
+      if (o.label && o.label !== o.value) { var l = document.createElement("span"); l.className = "ac-label"; l.textContent = o.label; li.appendChild(l); }
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); acPick(i); });
+      acMenu.appendChild(li);
+    });
+  }
+  function acTarget(t) { return t && t.tagName === "INPUT" && (t.hasAttribute("list") || t.hasAttribute("data-list")) ? t : null; }
+  document.addEventListener("focusin", function (e) { var t = acTarget(e.target); if (t) acOpen(t); });
+  document.addEventListener("input", function (e) { var t = acTarget(e.target); if (t) acOpen(t); });
+  document.addEventListener("focusout", function (e) {
+    var t = acTarget(e.target);
+    if (t) setTimeout(function () { if (document.activeElement !== t) acClose(); }, 120);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!acMenu || e.target !== acInput) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); acHighlight(Math.min(acIndex + 1, acItems.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); acHighlight(Math.max(acIndex - 1, 0)); }
+    else if (e.key === "Enter" && acIndex >= 0) { e.preventDefault(); acPick(acIndex); }
+    else if (e.key === "Escape") { acClose(); }
+  });
+  window.addEventListener("resize", acClose);
+  document.addEventListener("htmx:beforeSwap", acClose);
+
+  // Assignment forms: once a solution is evaluated the button stays disabled until the text
+  // changes, so the same answer is not resubmitted (the server also de-duplicates it).
+  function evalButton(form) { return form && form.querySelector("button[type=submit][data-idle]"); }
+  document.addEventListener("input", function (e) {
+    var form = e.target && e.target.form;
+    var btn = form && form.hasAttribute("data-eval-form") && evalButton(form);
+    if (!btn) return;
+    var changed = e.target.value.trim() !== (form.getAttribute("data-evaluated") || e.target.defaultValue).trim();
+    btn.disabled = !changed;
+    btn.textContent = changed ? btn.getAttribute("data-idle") : btn.getAttribute("data-done");
+  });
+  document.addEventListener("htmx:afterRequest", function (e) {
+    var form = e.detail.elt;
+    if (!form || !form.hasAttribute || !form.hasAttribute("data-eval-form") || !e.detail.successful) return;
+    var btn = evalButton(form), field = form.querySelector("textarea[name=content]");
+    if (field) form.setAttribute("data-evaluated", field.value);
+    // htmx re-enables hx-disabled-elt after the request; disable again on the next tick.
+    setTimeout(function () { if (btn) { btn.disabled = true; btn.textContent = btn.getAttribute("data-done"); } }, 0);
+  });
 
   // Fade server-rendered flash toasts.
   document.addEventListener("DOMContentLoaded", function () {

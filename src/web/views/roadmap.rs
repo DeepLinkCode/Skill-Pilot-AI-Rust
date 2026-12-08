@@ -171,7 +171,7 @@ pub fn step_card(path: &Path, st: &Step, g: &Graph, ev: Option<&Evaluation>, lev
                     }
                 }
                 @if !st.status.done() || ev.is_some() {
-                    form.form method="post" action=(step_url(st.id, "submit")) hx-post=(step_url(st.id, "submit"))
+                    form.form data-eval-form method="post" action=(step_url(st.id, "submit")) hx-post=(step_url(st.id, "submit"))
                         hx-target=(format!("#eval-{}", st.id)) hx-swap="innerHTML" hx-disabled-elt="find button" {
                         label {
                             "Your solution (code or text)"
@@ -180,7 +180,10 @@ pub fn step_card(path: &Path, st: &Step, g: &Graph, ev: Option<&Evaluation>, lev
                             }
                         }
                         div.row {
-                            button.btn type="submit" { "Submit for evaluation" }
+                            // Disabled while the text is the one already evaluated; app.js re-enables it on edit.
+                            button.btn type="submit" disabled[ev.is_some()] data-idle="Submit for evaluation" data-done="Evaluated · edit to resubmit" {
+                                @if ev.is_some() { "Evaluated · edit to resubmit" } @else { "Submit for evaluation" }
+                            }
                             span.htmx-indicator.inline-thinking.small.muted { span.dots aria-hidden="true" { i {} i {} i {} } " Evaluating against the rubric…" }
                         }
                     }
