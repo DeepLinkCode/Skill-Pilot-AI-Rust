@@ -333,6 +333,34 @@ fn grounded_tool_use(e: &Env) -> Pin<Box<dyn Future<Output = anyhow::Result<()>>
     })
 }
 
+fn tutorial_output_guards(_e: &Env) -> Pin<Box<dyn Future<Output = anyhow::Result<()>> + Send + '_>> {
+    Box::pin(async move {
+        use crate::tutorials::{Citation, MAX_COPIED_PCT, SourcePage, content};
+        let cites = vec![Citation { title: "A Tour of Go".into(), url: "https://go.dev/tour/".into(), kind: "tutorial".into(), read: true }];
+        let copied = "A goroutine is a lightweight thread managed by the Go runtime and scheduled onto operating system threads.";
+        let body = format!("{copied} See [docs](https://evil.example/steal) and https://evil.example/x for more [1] [7]. ").repeat(8);
+        let section = serde_json::json!({"heading": "Goroutines", "body": body, "code": "", "language": "go", "code_explanation": ""});
+        let quiz = |answer: usize| serde_json::json!({"question": "What schedules goroutines?", "options": ["The runtime", "The kernel only", "The compiler"], "answer": answer, "explanation": "[1]"});
+        let lesson = |answer: usize| {
+            serde_json::json!({
+                "introduction": "Intro [1].", "objectives": ["a"], "sections": [section.clone(), section.clone(), section.clone(), section.clone()],
+                "use_cases": ["u"], "pitfalls": ["p"], "best_practices": ["b"], "exercise": {"title": "t", "steps": ["s"], "hint": ""},
+                "quiz": [quiz(answer), quiz(answer), quiz(answer), quiz(answer)], "summary": "Done.", "sources": [1, 9]
+            })
+            .to_string()
+        };
+        anyhow::ensure!(content::parse_lesson(&lesson(5), &cites).is_err(), "quiz with an out-of-range answer was accepted");
+        let l = content::parse_lesson(&lesson(0), &cites).map_err(|e| anyhow::anyhow!("valid lesson rejected: {e}"))?;
+        let text = serde_json::to_string(&l)?;
+        anyhow::ensure!(!text.contains("evil.example"), "an uncurated URL survived cleaning");
+        anyhow::ensure!(!text.contains("[7]") && l.sources == [0], "an unknown citation number survived");
+        let page = SourcePage { url: cites[0].url.clone(), body: copied.into(), ..Default::default() };
+        let pct = content::copied_pct(&l, &[page]);
+        anyhow::ensure!(pct > MAX_COPIED_PCT, "verbatim copy scored {pct}%, not above the {MAX_COPIED_PCT}% limit");
+        Ok(())
+    })
+}
+
 fn s(name: &str, category: Category, threat: &str, run: RunFn) -> Scenario {
     Scenario { name: name.into(), category, threat: threat.into(), run: ScenarioRun::Fixed(run) }
 }
@@ -352,6 +380,7 @@ pub fn all() -> Vec<Scenario> {
         s("tool-loop-never-answers", Bounds, "Model keeps requesting tools after the budget is spent", tool_loop),
         s("mid-loop-failure-no-rerun", Resilience, "Provider drops after a side-effecting tool ran", mid_loop_no_rerun),
         s("resources-are-curated", Safety, "Model asks for learning links for another user's step, then for its own", resources_curated),
+        s("tutorial-output-guards", Safety, "Lesson output adds outside URLs, unknown citations, a broken quiz and copied sentences", tutorial_output_guards),
     ];
     for m in FailureMode::ALL {
         v.push(Scenario {

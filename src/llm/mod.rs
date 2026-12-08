@@ -101,6 +101,8 @@ pub struct Request {
     pub json: bool,
     pub temperature: f64,
     pub max_tokens: u32,
+    /// Per-attempt HTTP timeout overriding the provider's default (long-form generation).
+    pub timeout: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Default)]

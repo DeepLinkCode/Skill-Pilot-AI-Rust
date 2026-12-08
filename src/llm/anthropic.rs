@@ -167,21 +167,22 @@ fn to_wire<'a>(model: &'a str, req: &'a Request) -> WireRequest<'a> {
 
 impl Anthropic {
     async fn once(&self, req: &Request) -> Result<Response, LlmError> {
+        let timeout = req.timeout.unwrap_or(self.cfg.tuning.timeout);
         let body = serde_json::to_vec(&to_wire(&self.cfg.model, req)).map_err(|e| LlmError::new(Kind::BadRequest, format!("encode request: {e}")))?;
         let mut rb = self
             .client
             .post(format!("{}/messages", self.cfg.base_url))
-            .timeout(self.cfg.tuning.timeout)
+            .timeout(timeout)
             .header("Content-Type", "application/json")
             .header("anthropic-version", ANTHROPIC_VERSION)
             .body(body);
         if !self.cfg.api_key.is_empty() {
             rb = rb.header("x-api-key", &self.cfg.api_key);
         }
-        let res = rb.send().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let res = rb.send().await.map_err(|e| transport_error(&e, timeout))?;
         let status = res.status().as_u16();
         let retry_after = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
-        let raw = res.bytes().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let raw = res.bytes().await.map_err(|e| transport_error(&e, timeout))?;
         if status >= 400 {
             let mut e = status_error(status, provider_message(&raw), retry_after.as_deref());
             if status == 529 {

@@ -21,4 +21,5 @@ pub mod roadmap;
 pub mod skillimport;
 pub mod skills;
 pub mod testdb;
+pub mod tutorials;
 pub mod web;

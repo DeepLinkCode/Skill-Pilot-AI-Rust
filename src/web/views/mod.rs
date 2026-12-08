@@ -6,3 +6,4 @@ pub mod mentor;
 pub mod pages;
 pub mod roadmap;
 pub mod svg;
+pub mod tutorials;

@@ -177,20 +177,16 @@ fn to_wire<'a>(model: &'a str, req: &'a Request, json_mode: bool) -> WireRequest
 
 impl OpenAi {
     async fn once(&self, model: &str, req: &Request, json_mode: bool) -> Result<Response, LlmError> {
+        let timeout = req.timeout.unwrap_or(self.cfg.tuning.timeout);
         let body = serde_json::to_vec(&to_wire(model, req, json_mode)).map_err(|e| LlmError::new(Kind::BadRequest, format!("encode request: {e}")))?;
-        let mut rb = self
-            .client
-            .post(format!("{}/chat/completions", self.cfg.base_url))
-            .timeout(self.cfg.tuning.timeout)
-            .header("Content-Type", "application/json")
-            .body(body);
+        let mut rb = self.client.post(format!("{}/chat/completions", self.cfg.base_url)).timeout(timeout).header("Content-Type", "application/json").body(body);
         if !self.cfg.api_key.is_empty() {
             rb = rb.bearer_auth(&self.cfg.api_key);
         }
-        let res = rb.send().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let res = rb.send().await.map_err(|e| transport_error(&e, timeout))?;
         let status = res.status().as_u16();
         let retry_after = res.headers().get("retry-after").and_then(|v| v.to_str().ok()).map(str::to_string);
-        let raw = res.bytes().await.map_err(|e| transport_error(&e, self.cfg.tuning.timeout))?;
+        let raw = res.bytes().await.map_err(|e| transport_error(&e, timeout))?;
         if raw.len() > 2 << 20 {
             return Err(LlmError::new(Kind::InvalidOutput, "response too large"));
         }

@@ -392,6 +392,41 @@
     setTimeout(function () { if (btn) { btn.disabled = true; btn.textContent = btn.getAttribute("data-done"); } }, 0);
   });
 
+  // Tutorial reader: a reading-progress bar for the lesson, arrow keys for previous/next lesson,
+  // and copy buttons on code blocks.
+  function readProgress() {
+    var bar = document.getElementById("read-progress");
+    var lesson = document.getElementById("lesson");
+    if (!bar || !lesson) return;
+    var r = lesson.getBoundingClientRect();
+    var span = r.height - window.innerHeight;
+    var pct = span <= 0 ? 100 : Math.min(100, Math.max(0, (-r.top / span) * 100));
+    bar.value = Math.round(pct);
+  }
+  window.addEventListener("scroll", readProgress, { passive: true });
+  window.addEventListener("resize", readProgress);
+  document.addEventListener("DOMContentLoaded", readProgress);
+  document.addEventListener("htmx:load", readProgress);
+  document.addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var link = document.querySelector(".lesson-nav a[data-nav='" + (e.key === "ArrowLeft" ? "prev" : "next") + "']");
+    if (link) { e.preventDefault(); link.click(); }
+  });
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("[data-copy]") : null;
+    if (!btn) return;
+    var block = btn.closest(".code-block");
+    var code = block ? block.querySelector("pre") : null;
+    if (!code || !navigator.clipboard) return;
+    navigator.clipboard.writeText(code.textContent).then(function () {
+      btn.textContent = "Copied";
+      setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+    }, function () { showToast("Could not copy to the clipboard.", "error"); });
+  });
+
   // Fade server-rendered flash toasts.
   document.addEventListener("DOMContentLoaded", function () {
     scrollChat();

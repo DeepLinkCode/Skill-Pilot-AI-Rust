@@ -27,7 +27,7 @@ The Go version served as the functional specification: the same schema, seed dat
 | | |
 |---|---|
 | **Failure lab** | *Settings*: provider down, timeout, 429, bad key, invalid output, or a drop mid-loop after a real tool call. Each runs the real error path. |
-| **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a saved **study guide** written by the AI from those links only. With no AI, the guide is assembled from the curated list and labelled "Curated (no AI)". |
+| **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a full **tutorial** per milestone: 3–5 chapters and 6–10 lessons from fundamentals to the target level, each with step-by-step sections, code examples with explanations, use cases, pitfalls, best practices, a hands-on exercise, a server-graded quiz and per-lesson sources. Lessons are researched from the curated pages only (fetched and cached), written in original wording, and rejected if more than a set share of sentences repeats a source verbatim. Lessons are written in the background and can be read as soon as each one validates; per-user progress, quiz scores and "continue where you left off" are saved. With no AI, the tutorial is a reading path assembled from the references and labelled "Reading path (no AI)". |
 | **AI providers** | *Settings → AI providers* (admins in `ADMIN_ACCOUNTS`): add any OpenAI-compatible endpoint or the native **Anthropic** Messages API, **fetch its models**, test one, and build a chain of up to 5 models across providers; outages, 429s and rejected keys fall through to the next provider. API keys are stored **AES-256-GCM encrypted** (HKDF from `SETTINGS_ENCRYPTION_KEY` or `SESSION_SECRET`, bound to the row) and only their last four characters are ever shown. Without a saved chain the `LLM_*` env settings apply. |
 | **Agent eval suite** | `cargo run --bin agenteval`: 18 scripted adversarial scenarios (prompt injection, foreign IDs, smuggled `user_id`, unknown tools, floods, loops, every failure mode). Keyless and deterministic; see [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md). |
 | **Human in the loop** | Replans, skips and resets proposed by the model wait for *Approve*; approval runs the same validated tool once. |
@@ -136,6 +136,7 @@ src/
   agent/             typed tool registry, bounded mentor loop, intent fallback, approvals, traces
   agenteval.rs       the 18 scenarios
   library.rs         curated references per skill + cached AI study guides with fallback
+  tutorials/         source-page research, outline/lesson validation, copy check, background job, progress
   skillimport.rs, export.rs   CV/go.mod/package.json matching · Markdown/iCalendar export and share links
   auth/              OIDC (Auth0) code + PKCE + JWKS, identities, server-side sessions, avatars
   app.rs             wiring (+ the demo profile)
@@ -181,7 +182,8 @@ Domain modules never import `web`. The LLM never sees SQL, and it never gets to 
 
 | Failure | Behaviour |
 |---|---|
-| No provider configured | Mentor, evaluator and study guides run in labelled fallback mode; all five capabilities still work |
+| No provider configured | Mentor, evaluator, study guides and tutorials run in labelled fallback mode; all five capabilities still work |
+| Provider fails while writing a tutorial | Each lesson is saved only after it validates; failed lessons are marked "not written" (never shown as done), two provider failures in a row stop the job, and "Retry missing lessons" resumes it |
 | Timeout / 429 / 5xx | Bounded exponential backoff with jitter (honours `Retry-After`), then the next model or provider, then fallback |
 | 401/403, 400 | No retry; classified message; an auth failure moves to the next provider in the chain |
 | Provider rejects `response_format` | One retry without JSON mode |

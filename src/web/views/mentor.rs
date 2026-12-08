@@ -197,14 +197,20 @@ pub struct LibraryItem {
     pub step: Step,
     pub resources: Vec<Resource>,
     pub from_category: String,
-    pub has_guide: bool,
+    pub tutorial: Option<crate::tutorials::TutorialSummary>,
 }
 
-pub fn library(c: &Chrome, path: Option<&Path>, items: &[LibraryItem], selected: Option<usize>, guide: Option<&Guide>) -> Markup {
+pub struct LibrarySelection<'a> {
+    pub tutorial: Option<&'a crate::tutorials::Tutorial>,
+    pub progress: &'a std::collections::HashMap<usize, crate::tutorials::LessonProgress>,
+    pub ai_on: bool,
+}
+
+pub fn library(c: &Chrome, path: Option<&Path>, items: &[LibraryItem], selected: Option<usize>, sel: &LibrarySelection) -> Markup {
     layout(
         c,
         html! {
-            (page_head("Learning Library", "Hand-picked tutorials, docs and practice for every milestone on your roadmap, plus an AI study guide you can come back to.", html! {}))
+            (page_head("Learning Library", "A complete tutorial for every milestone on your roadmap: chapters and lessons from fundamentals to your target level, researched from checked references.", html! {}))
             @if path.is_none() {
                 (empty("No roadmap yet", "Generate a roadmap and your library fills with references for each milestone.", html! { a.btn.primary href="/roadmap" { "Open roadmap" } }))
             } @else {
@@ -219,7 +225,7 @@ pub fn library(c: &Chrome, path: Option<&Path>, items: &[LibraryItem], selected:
                                         span.step-pos.small { (it.step.position) }
                                         span.grow { strong { (it.step.skill_name) } small.muted { (it.step.from_level) " → " (it.step.target_level) " · " (it.resources.len()) " refs" } }
                                         span class=(format!("dot-status {}", it.step.status.as_str())) title=(it.step.status.label()) {}
-                                        @if it.has_guide { span.tag title="Study guide saved" { "guide" } }
+                                        (super::tutorials::summary_tag(it.tutorial.as_ref()))
                                     }
                                 }
                             }
@@ -232,11 +238,13 @@ pub fn library(c: &Chrome, path: Option<&Path>, items: &[LibraryItem], selected:
                                 h2 { (it.step.title) }
                                 p.muted { (it.step.description) }
                                 p.small { a.link href=(format!("/roadmap#step-{}", it.step.id)) { "Assignment: " (it.step.assignment.title) " →" } }
-                                h3.section-title { "References" }
+                            }
+                            (super::tutorials::panel(&it.step, sel.tutorial, sel.progress, sel.ai_on))
+                            details.card.refs {
+                                summary { "Checked references (" (it.resources.len()) ")" }
                                 @if !it.from_category.is_empty() { p.small.muted { "No references specific to " (it.step.skill_name) " yet; showing " (it.from_category) " references." } }
                                 (resource_list(&it.resources))
                             }
-                            (guide_panel(&it.step, guide))
                         }
                     }
                 }

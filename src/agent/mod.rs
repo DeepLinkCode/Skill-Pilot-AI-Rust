@@ -298,7 +298,7 @@ impl Mentor {
             let started = Instant::now();
             let span = llm::trace().map(|t| (t.begin("llm", &model, started), t));
             let remaining = deadline.saturating_duration_since(Instant::now());
-            let req = Request { messages: msgs.clone(), tools, temperature: 0.3, max_tokens: 900, json: false };
+            let req = Request { messages: msgs.clone(), tools, temperature: 0.3, max_tokens: 900, json: false, timeout: None };
             let resp = match tokio::time::timeout(remaining, p.generate(req)).await {
                 Ok(r) => r,
                 Err(_) => Err(LlmError::new(Kind::Timeout, "agent time budget exhausted")),

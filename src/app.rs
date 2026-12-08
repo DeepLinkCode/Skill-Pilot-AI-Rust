@@ -21,6 +21,7 @@ use crate::profile::{self, Input, SkillInput};
 use crate::roadmap;
 use crate::skillimport::Matcher;
 use crate::skills::{self, Graph, Level};
+use crate::tutorials::{SourceStore, Tutorials};
 
 pub const SKILLS_JSON: &str = include_str!("../skills.json");
 pub const TAXONOMY_JSON: &str = include_str!("../seeds/taxonomy.json");
@@ -116,6 +117,7 @@ pub struct App {
     pub mentor: Arc<Mentor>,
     pub importer: Arc<Matcher>,
     pub library: Guides,
+    pub tutorials: Tutorials,
     pub shares: Shares,
     pub auth: auth::Store,
     pub oidc: Option<Arc<Oidc>>,
@@ -157,6 +159,10 @@ impl App {
         let timeout = config.llm.timeout * 2;
         let assignments = Evaluator::new(pool.clone(), roadmaps.clone(), provider_for.clone(), timeout);
         let library = Guides::new(pool.clone(), catalog.clone(), graph.clone(), provider_for.clone(), timeout);
+        // A full lesson is several thousand tokens; give each attempt well over a chat reply.
+        let lesson_timeout = (config.llm.timeout * 4).max(Duration::from_secs(90));
+        let tutorials =
+            Tutorials::new(pool.clone(), catalog.clone(), graph.clone(), SourceStore::new(pool.clone(), client.clone()), provider_for.clone(), lesson_timeout);
         let tools = Arc::new(agent::tools::tools(agent::Domain {
             roadmaps: roadmaps.clone(),
             assignments: assignments.clone(),
@@ -196,6 +202,7 @@ impl App {
             assignments,
             mentor,
             library,
+            tutorials,
             oidc,
             ai,
             provider: base,

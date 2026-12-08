@@ -31,6 +31,9 @@ This repository is the Rust rewrite of the original Go build. The Go implementat
   lines for streaming. Never put prompts, keys or raw provider output in either.
 - Provider API keys are AES-256-GCM encrypted with row-bound AAD (`src/aisettings.rs`); never return, render or log them.
 - Every new failure mode goes into `llm::simulate` (Settings → Failure lab) and an `agenteval` scenario.
+- Tutorials (`src/tutorials`) are researched only from `seeds/resources.json` URLs (https, cached in `source_pages`).
+  Model output passes `parse_outline`/`parse_lesson` (links limited to citations) and the copy check before it is saved;
+  a lesson is shown only when its status is `ready`. Quiz answers are graded on the server and never rendered before submission.
 
 ## Conventions
 
