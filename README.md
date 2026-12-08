@@ -211,8 +211,8 @@ Each DB test creates and drops its own database (`testdb::provision`). Current s
 
 ## Known limitations
 
-- The live public URL of the hackathon deployment ran the earlier Go build during the port; the Rust container was verified side by side on port 8081 against the same PostgreSQL server.
-- The Auth0 flow is covered by unit tests (PKCE, state binding, return-path sanitising, identity linking) but not by an end-to-end test against a fake identity provider, as the Go build had.
+- The live deployment (Docker behind an nginx TLS proxy) runs this Rust image; Auth0 sign-in, sign-out, the demo account, admin rights and the Gravatar avatar were verified there by hand.
+- The Auth0 flow is covered by unit tests (PKCE, state binding, return-path sanitising, identity linking) and a manual live check, but not by an automated end-to-end test against a fake identity provider.
 - The AI provider chain is global and admin-managed; per-user model choice is not offered. Rotating `SETTINGS_ENCRYPTION_KEY` (or `SESSION_SECRET` when it is the fallback) makes stored API keys unreadable.
 - Evaluations never run code. The heuristic looks for rubric evidence keywords; the LLM review judges only the text.
 - Prerequisite edges, goal templates and Learning Library links are curated by hand and partial.
