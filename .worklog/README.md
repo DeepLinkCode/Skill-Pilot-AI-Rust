@@ -96,3 +96,5 @@ The first command should list the commits for that decision. The second should s
 ## Anything else
 
 The Rust repository was started after the Go build was finished, so its history covers fewer days than the five-day window; commit timestamps are the real ones.
+
+Project history: SkillPilot AI was first built in Go ([DeepLinkCode/Skill-Pilot-AI-GO](https://github.com/DeepLinkCode/Skill-Pilot-AI-GO), with its own worklog) and then reimplemented in Rust here, because the hackathon developer dashboard assigns this account Rust. D1–D8 cover the port; D9–D10 are Rust-only features added afterwards.

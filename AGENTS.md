@@ -6,7 +6,9 @@ SkillPilot AI is an adaptive developer-learning app: Skill DNA profile → deter
 dependency-ordered roadmap → progress tracking with versioned replanning → a bounded tool-calling AI mentor.
 All five hackathon capabilities (see `docs/CHALLENGE.md`) must keep working **with no LLM configured**.
 
-This repository is the Rust rewrite of the original Go build. The Go implementation was the functional source of truth.
+This repository is the Rust rewrite of the original Go build ([DeepLinkCode/Skill-Pilot-AI-GO](https://github.com/DeepLinkCode/Skill-Pilot-AI-GO)),
+made because the hackathon developer dashboard assigns this account Rust. The Go implementation was the functional source of truth;
+no Go code is part of this repository. Features added after the port (tutorials, syntax highlighting) exist only here.
 
 ## Hard constraints
 

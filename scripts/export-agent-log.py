@@ -20,6 +20,8 @@ for line in io.open(ENV, encoding='utf-8-sig'):
             for part in re.split(r'[,\s]+', v):
                 if len(part) >= 6:
                     secrets.append(part)
+# Extra literals to redact (e.g. a password typed in chat), comma-separated, never stored in the repo.
+secrets += [s.strip() for s in os.environ.get('SCRUB_EXTRA', '').split(',') if len(s.strip()) >= 4]
 secrets.sort(key=len, reverse=True)
 
 user = os.environ.get('USERNAME', 'user')
@@ -50,6 +52,8 @@ def scrub(s):
         s = s.replace(v, '<REDACTED>')
     for rx, rep in RULES:
         s = rx.sub(rep, s)
+    # A redacted prefix can leave the rest of a key behind (e.g. a key whose prefix is also in .env).
+    s = re.sub(r'<REDACTED>[\w-]+', '<REDACTED>', s)
     if len(user) >= 3:
         s = re.sub(re.escape(user), '<USER>', s, flags=re.I)
     if len(host) >= 3:
@@ -70,6 +74,8 @@ def tool_args(name, args):
     if name in ('view',):
         r = args.get('view_range')
         return args.get('path', '') + (f' lines {r}' if r else '')
+    if name == 'typeInPage' and any(w in json.dumps(args).lower() for w in ('password', 'api key', 'secret', 'token')):
+        args = {**args, 'text': '<REDACTED>'}
     if name == 'powershell':
         return short(args.get('command', ''), 400)
     if name in ('grep', 'glob'):
