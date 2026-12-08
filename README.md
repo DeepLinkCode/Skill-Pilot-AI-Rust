@@ -29,7 +29,7 @@ The Go version served as the functional specification: the same schema, seed dat
 | **Failure lab** | *Settings*: provider down, timeout, 429, bad key, invalid output, or a drop mid-loop after a real tool call. Each runs the real error path. |
 | **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a full **tutorial** per milestone: 3–5 chapters and 6–10 lessons from fundamentals to the target level, each with step-by-step sections, code examples with explanations, use cases, pitfalls, best practices, a hands-on exercise, a server-graded quiz and per-lesson sources. Lessons are researched from the curated pages only (fetched and cached), written in original wording, and rejected if more than a set share of sentences repeats a source verbatim. Lessons are written in the background and can be read as soon as each one validates; per-user progress, quiz scores and "continue where you left off" are saved. With no AI, the tutorial is a reading path assembled from the references and labelled "Reading path (no AI)". |
 | **AI providers** | *Settings → AI providers* (admins in `ADMIN_ACCOUNTS`): add any OpenAI-compatible endpoint or the native **Anthropic** Messages API, **fetch its models**, test one, and build a chain of up to 5 models across providers; outages, 429s and rejected keys fall through to the next provider. API keys are stored **AES-256-GCM encrypted** (HKDF from `SETTINGS_ENCRYPTION_KEY` or `SESSION_SECRET`, bound to the row) and only their last four characters are ever shown. Without a saved chain the `LLM_*` env settings apply. |
-| **Agent eval suite** | `cargo run --bin agenteval`: 18 scripted adversarial scenarios (prompt injection, foreign IDs, smuggled `user_id`, unknown tools, floods, loops, every failure mode). Keyless and deterministic; see [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md). |
+| **Agent eval suite** | `cargo run --bin agenteval`: 19 scripted adversarial scenarios (prompt injection, foreign IDs, smuggled `user_id`, unknown tools, floods, loops, tutorial output guards, every failure mode). Keyless and deterministic; see [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md). |
 | **Human in the loop** | Replans, skips and resets proposed by the model wait for *Approve*; approval runs the same validated tool once. |
 | **Observability** | A per-turn trace (model, attempt, fallback model, tool, fallback) is stored with each run and drawn as an SVG timeline. |
 | **Quality gate** | CI runs `cargo fmt --check`, `clippy -D warnings`, the PostgreSQL-backed test suite, the scorecard, the worklog check and an image build. |
@@ -134,8 +134,8 @@ src/
   llm/               Provider trait, OpenAI-compatible + Anthropic adapters, Chain, model listing, simulate, scripted, trace
   aisettings.rs      admin-managed providers and model chain, AES-256-GCM API keys
   agent/             typed tool registry, bounded mentor loop, intent fallback, approvals, traces
-  agenteval.rs       the 18 scenarios
-  library.rs         curated references per skill + cached AI study guides with fallback
+  agenteval.rs       the 19 scenarios
+  library.rs         curated references per skill (+ legacy cached study guides)
   tutorials/         source-page research, outline/lesson validation, copy check, background job, progress
   skillimport.rs, export.rs   CV/go.mod/package.json matching · Markdown/iCalendar export and share links
   auth/              OIDC (Auth0) code + PKCE + JWKS, identities, server-side sessions, avatars
@@ -203,7 +203,7 @@ cargo fmt --check
 cargo run --bin agenteval          # scorecard; `-- --md docs/AGENT_EVAL.md` writes Markdown
 ```
 
-Each DB test creates and drops its own database (`testdb::provision`). Current suite: 58 unit tests, 18 integration tests (stores, HTTP, LLM adapters) and the 18-scenario eval suite. Coverage includes:
+Each DB test creates and drops its own database (`testdb::provision`). Current suite: 70 unit tests, 21 integration tests (stores, HTTP, LLM adapters, tutorials) and the 19-scenario eval suite. Coverage includes:
 
 - graph validation (duplicates, unknown parents, cycles), topological order, gap classification and coverage, replanning carry-over, the transition table
 - the OpenAI and Anthropic adapters against in-process axum servers (retry, classification, fallback models, timeout, no key leakage), the cross-provider chain
