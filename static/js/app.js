@@ -241,13 +241,13 @@
     var sel = e.target;
     if (!sel || !sel.getAttribute || !sel.getAttribute("data-model-list")) return;
     var input = document.getElementById(sel.getAttribute("data-model-list"));
-    if (input) { input.removeAttribute("list"); input.setAttribute("data-list", "models-" + sel.value); }
+    if (input) { input.setAttribute("data-list", "models-" + sel.value); if (acInput === input) acClose(); }
   });
   document.addEventListener("change", function (e) {
     var sel = e.target;
     if (!sel || sel.name !== "provider_id" || !sel.form || !sel.form.classList.contains("test-form")) return;
     var input = sel.form.querySelector("[name=model]");
-    if (input) { input.removeAttribute("list"); input.setAttribute("data-list", "models-" + sel.value); }
+    if (input) { input.setAttribute("data-list", "models-" + sel.value); if (acInput === input) acClose(); }
   });
 
   // Avatars: if a picture fails (no Gravatar, expired provider URL), reveal the initials.
@@ -257,58 +257,79 @@
   }, true);
 
   // Themed autocomplete. Native <datalist> popups are drawn by the browser in the OS colour
-  // scheme (black on a dark OS even in Light theme), so inputs with list= get our own menu built
-  // from the same <datalist> options. Without JS the native datalist still works.
+  // scheme (black on a dark OS even in Light theme), so inputs with list= get our own combobox
+  // built from the same <datalist> options. Without JS the native datalist still works.
   var acMenu = null, acInput = null, acItems = [], acIndex = -1;
+  function acInit(root) {
+    (root || document).querySelectorAll("input[list]").forEach(function (input) {
+      input.setAttribute("data-list", input.getAttribute("list"));
+      input.removeAttribute("list");
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-autocomplete", "list");
+      input.setAttribute("aria-expanded", "false");
+      input.setAttribute("autocomplete", "off");
+      // The menu sits inside a relative wrapper around the input, so no positioning numbers
+      // are needed (the CSP forbids inline styles). Wrapping up front keeps the layout stable.
+      if (!input.parentElement.classList.contains("ac-wrap")) {
+        var wrap = document.createElement("span");
+        wrap.className = "ac-wrap";
+        input.parentElement.insertBefore(wrap, input);
+        wrap.appendChild(input);
+      }
+    });
+  }
   function acClose() {
     if (acMenu) acMenu.remove();
+    if (acInput) acInput.setAttribute("aria-expanded", "false");
     acMenu = null; acInput = null; acItems = []; acIndex = -1;
   }
   function acPick(i) {
     if (!acInput || !acItems[i]) return;
-    acInput.value = acItems[i].value;
-    acInput.dispatchEvent(new Event("change", { bubbles: true }));
+    var input = acInput;
+    input.value = acItems[i].value;
     acClose();
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.focus();
   }
   function acHighlight(i) {
     if (!acMenu) return;
     acIndex = i;
     acMenu.querySelectorAll(".ac-item").forEach(function (el, j) {
       el.classList.toggle("on", j === i);
+      el.setAttribute("aria-selected", j === i ? "true" : "false");
       if (j === i) el.scrollIntoView({ block: "nearest" });
     });
   }
-  function acOpen(input) {
-    var id = input.getAttribute("data-list") || input.getAttribute("list");
-    var dl = id && document.getElementById(id);
-    if (!dl) { acClose(); return; }
-    if (input.getAttribute("list")) { input.setAttribute("data-list", id); input.removeAttribute("list"); }
-    var q = input.value.trim().toLowerCase();
+  // showAll lists every option (click, ArrowDown) like a dropdown and highlights the current
+  // value; typing filters.
+  function acOpen(input, showAll) {
+    var dl = document.getElementById(input.getAttribute("data-list") || "");
+    if (!dl || !input.parentElement.classList.contains("ac-wrap")) { acClose(); return; }
+    var cur = input.value.trim().toLowerCase();
+    var q = showAll ? "" : cur;
     var opts = Array.prototype.slice.call(dl.querySelectorAll("option")).map(function (o) {
       return { value: o.value, label: (o.textContent || "").trim() };
-    }).filter(function (o) { return !q || o.value.toLowerCase().indexOf(q) >= 0 || o.label.toLowerCase().indexOf(q) >= 0; }).slice(0, 50);
+    }).filter(function (o) { return !q || o.value.toLowerCase().indexOf(q) >= 0 || o.label.toLowerCase().indexOf(q) >= 0; });
+    if (!showAll) opts = opts.slice(0, 50);
+    if (!opts.length && !(showAll && dl.getAttribute("data-empty"))) { acClose(); return; }
     if (!acMenu || acInput !== input) {
       acClose();
       acMenu = document.createElement("ul");
       acMenu.className = "ac-menu";
       acMenu.setAttribute("role", "listbox");
-      // The menu sits inside a relative wrapper right after the input, so no positioning
-      // numbers are needed (the CSP forbids inline styles).
-      var wrap = input.parentElement;
-      if (!wrap.classList.contains("ac-wrap")) {
-        wrap = document.createElement("span");
-        wrap.className = "ac-wrap";
-        input.parentElement.insertBefore(wrap, input);
-        wrap.appendChild(input);
-        input.focus();
-      }
-      wrap.appendChild(acMenu);
+      input.parentElement.appendChild(acMenu);
       acInput = input;
+      input.setAttribute("aria-expanded", "true");
     }
     acItems = opts;
-    acIndex = -1;
     acMenu.textContent = "";
-    if (!opts.length) { acClose(); return; }
+    var sel = -1;
+    if (!opts.length) {
+      var hint = document.createElement("li");
+      hint.className = "ac-empty";
+      hint.textContent = dl.getAttribute("data-empty");
+      acMenu.appendChild(hint);
+    }
     opts.forEach(function (o, i) {
       var li = document.createElement("li");
       li.className = "ac-item";
@@ -317,21 +338,36 @@
       if (o.label && o.label !== o.value) { var l = document.createElement("span"); l.className = "ac-label"; l.textContent = o.label; li.appendChild(l); }
       li.addEventListener("mousedown", function (e) { e.preventDefault(); acPick(i); });
       acMenu.appendChild(li);
+      if (cur && o.value.toLowerCase() === cur) sel = i;
     });
+    acIndex = -1;
+    if (sel >= 0) acHighlight(sel);
   }
-  function acTarget(t) { return t && t.tagName === "INPUT" && (t.hasAttribute("list") || t.hasAttribute("data-list")) ? t : null; }
-  document.addEventListener("focusin", function (e) { var t = acTarget(e.target); if (t) acOpen(t); });
-  document.addEventListener("input", function (e) { var t = acTarget(e.target); if (t) acOpen(t); });
+  function acTarget(t) { return t && t.tagName === "INPUT" && t.hasAttribute("data-list") ? t : null; }
+  document.addEventListener("DOMContentLoaded", function () { acInit(document); });
+  document.addEventListener("htmx:load", function (e) { acInit(e.target); });
+  // Click toggles the full list, like a dropdown.
+  document.addEventListener("click", function (e) {
+    var t = acTarget(e.target);
+    if (!t) return;
+    if (acMenu && acInput === t) acClose(); else acOpen(t, true);
+  });
+  document.addEventListener("input", function (e) { var t = acTarget(e.target); if (t) acOpen(t, false); });
   document.addEventListener("focusout", function (e) {
     var t = acTarget(e.target);
-    if (t) setTimeout(function () { if (document.activeElement !== t) acClose(); }, 120);
+    if (t) setTimeout(function () { if (document.activeElement !== t && acInput === t) acClose(); }, 120);
   });
   document.addEventListener("keydown", function (e) {
-    if (!acMenu || e.target !== acInput) return;
+    var t = acTarget(e.target);
+    if (!t) return;
+    if (!acMenu || acInput !== t) {
+      if (e.key === "ArrowDown" || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); acOpen(t, true); }
+      return;
+    }
     if (e.key === "ArrowDown") { e.preventDefault(); acHighlight(Math.min(acIndex + 1, acItems.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); acHighlight(Math.max(acIndex - 1, 0)); }
     else if (e.key === "Enter" && acIndex >= 0) { e.preventDefault(); acPick(acIndex); }
-    else if (e.key === "Escape") { acClose(); }
+    else if (e.key === "Escape" || e.key === "Tab") { acClose(); }
   });
   window.addEventListener("resize", acClose);
   document.addEventListener("htmx:beforeSwap", acClose);

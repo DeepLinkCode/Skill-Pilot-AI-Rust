@@ -467,7 +467,7 @@ pub fn ai_settings(c: &Chrome, d: &AiSettingsData) -> Markup {
                                     }
                                 }
                             }
-                            div id=(format!("models-wrap-{}", p.id)) { datalist id=(format!("models-{}", p.id)) {} }
+                            div id=(format!("models-wrap-{}", p.id)) { datalist id=(format!("models-{}", p.id)) data-empty="Click “Fetch models” on this provider to list its models, or type a model id." {} }
                         }
                     }
                     @if d.admin { h3.section-title { "Add a provider" } (provider_form(None)) }
@@ -525,7 +525,7 @@ pub fn model_list(provider_id: i64, models: &[ModelInfo], err: &str) -> Markup {
             p.small.bad { (err) }
         } @else {
             details.model-list {
-                summary.small { (models.len()) " models available · type in a model field to autocomplete" }
+                summary.small { (models.len()) " models available · click a model field to pick one" }
                 ul.small.mono { @for m in models { li { (m.id) @if !m.tools { " " span.tag title="The provider reports no tool calling; the mentor needs tools" { "no tools" } } } } }
             }
         }
