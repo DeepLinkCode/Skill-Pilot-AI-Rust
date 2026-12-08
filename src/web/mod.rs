@@ -52,6 +52,7 @@ fn asset_version() -> String {
 
 pub fn router(app: App) -> Router {
     let _ = views::layout::ASSET_VERSION.set(asset_version());
+    views::highlight::warm();
     let cfg = app.config.clone();
     let st =
         AppState { login_limit: Arc::new(RateLimiter::new(cfg.login_rate_per_minute)), llm_limit: Arc::new(RateLimiter::new(cfg.llm_rate_per_minute)), app };

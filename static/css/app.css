@@ -66,6 +66,15 @@
   --meter-from:    light-dark(#0891b2, #0ea5b7);
   --meter-to:      light-dark(#0e7490, #22d3ee);
   --code-bg:       light-dark(#f1f4f9, #0d141e);
+  /* Syntax highlighting (server-rendered hl-* spans from syntect). */
+  --hl-comment:    light-dark(#6a737d, #7d8b9c);
+  --hl-keyword:    light-dark(#b0186a, #f472b6);
+  --hl-string:     light-dark(#1a7f37, #86efac);
+  --hl-number:     light-dark(#0550ae, #93c5fd);
+  --hl-function:   light-dark(#6f42c1, #c4b5fd);
+  --hl-type:       light-dark(#9a5b00, #fcd34d);
+  --hl-builtin:    light-dark(#0e7490, #67e8f9);
+  --hl-variable:   light-dark(#953800, #fdba74);
   --shadow-color:  light-dark(rgb(15 23 42 / .07), rgb(0 0 0 / .32));
   --shadow:        0 1px 2px var(--shadow-color), 0 6px 20px var(--shadow-color);
   --shadow-lg:     0 12px 40px var(--shadow-color);
@@ -666,9 +675,10 @@ label.check input { width: auto; }
 .read-progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .read-progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .crumbs { font-size: var(--fs-sm); color: var(--muted); margin-bottom: .8rem; }
-.reader { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.reader { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
 .reader-toc { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
-.lesson { max-width: 860px; padding: 1.5rem 1.8rem; line-height: 1.7; }
+/* The lesson fills the column; code blocks and callouts use the full width. */
+.lesson { min-width: 0; padding: 1.5rem clamp(1.1rem, 2.2vw, 2.4rem); line-height: 1.7; }
 .lesson h1 { margin: .2rem 0 .8rem; }
 .lesson h2 { margin: 1.6rem 0 .5rem; font-size: var(--fs-xl); }
 .lesson h2.card-title { font-size: var(--fs-2xs); margin: 0 0 .5rem; }
@@ -681,7 +691,20 @@ label.check input { width: auto; }
 .lesson-lists .callout { margin: 0; }
 .code-block { margin: .7rem 0; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--code-bg); }
 .code-head { display: flex; justify-content: space-between; align-items: center; padding: .25rem .5rem .25rem .8rem; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .05em; }
-.code-block pre { margin: 0; border: 0; border-radius: 0; max-height: 480px; white-space: pre; overflow: auto; word-break: normal; }
+.code-block pre { margin: 0; border: 0; border-radius: 0; max-height: min(78vh, 900px); white-space: pre; overflow: auto; word-break: normal; padding: .8rem 1rem; line-height: 1.55; }
+pre, code { tab-size: 4; }
+/* Token colours: syntect emits one class per scope segment (e.g. "hl-comment hl-line hl-go"). */
+code.hl { color: var(--text); }
+.hl-comment, .hl-comment * { color: var(--hl-comment); font-style: italic; }
+.hl-keyword, .hl-storage { color: var(--hl-keyword); }
+.hl-string, .hl-string * { color: var(--hl-string); }
+.hl-constant.hl-numeric, .hl-constant.hl-language, .hl-constant.hl-character { color: var(--hl-number); }
+.hl-entity.hl-name.hl-function, .hl-support.hl-function, .hl-meta.hl-function-call .hl-variable.hl-function { color: var(--hl-function); }
+.hl-entity.hl-name.hl-type, .hl-support.hl-type, .hl-support.hl-class, .hl-storage.hl-type { color: var(--hl-type); }
+.hl-support.hl-constant, .hl-variable.hl-language, .hl-support.hl-function.hl-builtin { color: var(--hl-builtin); }
+.hl-variable.hl-parameter, .hl-variable.hl-other.hl-readwrite.hl-shell, .hl-punctuation.hl-definition.hl-variable { color: var(--hl-variable); }
+.hl-meta.hl-mapping.hl-key .hl-string, .hl-support.hl-type.hl-property-name { color: var(--hl-function); }
+.hl-invalid { color: var(--bad); }
 .code-note { font-size: var(--fs-md); color: var(--text-2); }
 .exercise { margin-top: 1.4rem; padding: 1rem 1.1rem; border: 1px solid var(--accent-2-line); border-radius: var(--radius); background: var(--accent-2-soft); }
 .exercise h2 { margin-top: 0; }

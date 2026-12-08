@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use maud::{Markup, html};
+use maud::{Markup, PreEscaped, html};
 
 use super::layout::*;
 use crate::llm::{self, Kind};
@@ -280,7 +280,7 @@ fn lesson_body(st: &Step, t: &Tutorial, idx: usize, l: &Lesson, p: &LessonProgre
                 @if !s.code.trim().is_empty() {
                     div.code-block {
                         div.code-head { span.small.muted { (if s.language.is_empty() { "code" } else { s.language.as_str() }) } button.btn.ghost.small type="button" data-copy="true" { "Copy" } }
-                        pre { code { (s.code) } }
+                        pre { code.hl data-lang=(s.language.to_ascii_lowercase()) { (PreEscaped(super::highlight::code(&s.code, &s.language))) } }
                     }
                     @if !s.code_explanation.is_empty() { div.md.code-note { (md(&s.code_explanation)) } }
                 }

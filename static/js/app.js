@@ -221,9 +221,11 @@
   // Swaps replace only #main, so keep the sidebar's active link in sync with the URL
   // and close the mobile menu after navigating.
   function syncNav() {
+    // A link owns its whole section: /library also covers /library/16/lessons/6.
     var path = location.pathname;
     document.querySelectorAll(".nav-link").forEach(function (a) {
-      var on = a.getAttribute("href") === path;
+      var href = a.getAttribute("href");
+      var on = href === "/" ? path === "/" : path === href || path.indexOf(href + "/") === 0;
       a.classList.toggle("active", on);
       a.setAttribute("aria-current", on ? "page" : "false");
     });

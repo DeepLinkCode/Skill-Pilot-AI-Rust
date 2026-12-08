@@ -1,4 +1,4 @@
-# SkillPilot AI
+﻿# SkillPilot AI
 
 **Your skills. Your next level. An AI that gets you there.**
 
@@ -7,7 +7,7 @@ It maps a developer's skills onto the official skill graph, works out the gaps t
 builds a learning roadmap ordered by dependencies, tracks progress, and adapts it all through a tool-calling AI mentor.
 It still works when no LLM is available.
 
-> Challenge brief: [docs/CHALLENGE.md](docs/CHALLENGE.md) · Decision log: [.worklog/README.md](.worklog/README.md) · Agent instructions: [AGENTS.md](AGENTS.md) · [CLAUDE.md](CLAUDE.md)
+> Challenge brief: [docs/CHALLENGE.md](docs/CHALLENGE.md) Â· Decision log: [.worklog/README.md](.worklog/README.md) Â· Agent instructions: [AGENTS.md](AGENTS.md) Â· [CLAUDE.md](CLAUDE.md)
 
 This repository is a complete Rust rewrite of an earlier Go build of the same product (that build is not part of this submission).
 The Go version served as the functional specification: the same schema, seed data, pages, rules and tests, ported to idiomatic Rust.
@@ -16,7 +16,7 @@ The Go version served as the functional specification: the same schema, seed dat
 
 | Capability | Where | How |
 |---|---|---|
-| **Skill profile** | *My Skills* | Profile, years of experience, learning preferences, skills with level 1–5 and years. Shows whether a level is self-reported or accepted from a milestone. **Import** from a CV, go.mod or package.json: deterministic matching with evidence, confirmed before saving. |
+| **Skill profile** | *My Skills* | Profile, years of experience, learning preferences, skills with level 1â€“5 and years. Shows whether a level is self-reported or accepted from a milestone. **Import** from a CV, go.mod or package.json: deterministic matching with evidence, confirmed before saving. |
 | **Gap analysis** | *Skill Intelligence* | Pure Rust `gaps::analyze` over the skill graph: met / below target / missing, plus **implied prerequisite** gaps. Adding, removing or retargeting a requirement recalculates immediately. Includes an SVG **skill radar** and a dependency map by stage. |
 | **Learning path** | *Learning Roadmap* | Topological ordering on curated prerequisites. Each step has objectives, estimated hours, a rubric assignment and completion criteria. Steps can be reordered (prerequisite order is enforced). Export to **Markdown** or **iCalendar** (paced by weekly hours), or share a revocable **read-only link**. |
 | **Progress check** | *Roadmap*, *Progress*, *Overview* | State machine (not started / in progress / completed / blocked / skipped) with prerequisite gating, a "next step" recommendation and an event log. Changing the goal creates a **new roadmap version**: completed work is carried over, and the app shows what was kept, added, dropped and preserved. |
@@ -27,8 +27,8 @@ The Go version served as the functional specification: the same schema, seed dat
 | | |
 |---|---|
 | **Failure lab** | *Settings*: provider down, timeout, 429, bad key, invalid output, or a drop mid-loop after a real tool call. Each runs the real error path. |
-| **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a full **tutorial** per milestone: 3–5 chapters and 6–10 lessons from fundamentals to the target level, each with step-by-step sections, code examples with explanations, use cases, pitfalls, best practices, a hands-on exercise, a server-graded quiz and per-lesson sources. Lessons are researched from the curated pages only (fetched and cached), written in original wording, and rejected if more than a set share of sentences repeats a source verbatim. Lessons are written in the background and can be read as soon as each one validates; per-user progress, quiz scores and "continue where you left off" are saved. With no AI, the tutorial is a reading path assembled from the references and labelled "Reading path (no AI)". |
-| **AI providers** | *Settings → AI providers* (admins in `ADMIN_ACCOUNTS`): add any OpenAI-compatible endpoint or the native **Anthropic** Messages API, **fetch its models**, test one, and build a chain of up to 5 models across providers; outages, 429s and rejected keys fall through to the next provider. API keys are stored **AES-256-GCM encrypted** (HKDF from `SETTINGS_ENCRYPTION_KEY` or `SESSION_SECRET`, bound to the row) and only their last four characters are ever shown. Without a saved chain the `LLM_*` env settings apply. |
+| **Learning Library** | *Learning Library*: for every milestone, curated, link-checked tutorials, docs and practice (`seeds/resources.json`, 80 links across 29 skills), plus a full **tutorial** per milestone: 3â€“5 chapters and 6â€“10 lessons from fundamentals to the target level, each with step-by-step sections, code examples with explanations, use cases, pitfalls, best practices, a hands-on exercise, a server-graded quiz and per-lesson sources. Lessons are researched from the curated pages only (fetched and cached), written in original wording, and rejected if more than a set share of sentences repeats a source verbatim. Lessons are written in the background and can be read as soon as each one validates; per-user progress, quiz scores and "continue where you left off" are saved. With no AI, the tutorial is a reading path assembled from the references and labelled "Reading path (no AI)". |
+| **AI providers** | *Settings â†’ AI providers* (admins in `ADMIN_ACCOUNTS`): add any OpenAI-compatible endpoint or the native **Anthropic** Messages API, **fetch its models**, test one, and build a chain of up to 5 models across providers; outages, 429s and rejected keys fall through to the next provider. API keys are stored **AES-256-GCM encrypted** (HKDF from `SETTINGS_ENCRYPTION_KEY` or `SESSION_SECRET`, bound to the row) and only their last four characters are ever shown. Without a saved chain the `LLM_*` env settings apply. |
 | **Agent eval suite** | `cargo run --bin agenteval`: 19 scripted adversarial scenarios (prompt injection, foreign IDs, smuggled `user_id`, unknown tools, floods, loops, tutorial output guards, every failure mode). Keyless and deterministic; see [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md). |
 | **Human in the loop** | Replans, skips and resets proposed by the model wait for *Approve*; approval runs the same validated tool once. |
 | **Observability** | A per-turn trace (model, attempt, fallback model, tool, fallback) is stored with each run and drawn as an SVG timeline. |
@@ -77,7 +77,7 @@ Copy `.env.example` to `.env` (it is git-ignored and never baked into the image)
 | `RATE_LIMIT_LOGIN_PER_MINUTE` / `RATE_LIMIT_LLM_PER_MINUTE` | `20` / `12` | Sign-in starts per IP; mentor/evaluation calls per user |
 | `LOG_LEVEL` | `debug` (dev) / `info` (prod) | Logs are JSON in production (`tracing-subscriber`) |
 | `LLM_PROVIDER` | `none` | `none` (deterministic fallback) or `openai-compatible` |
-| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | — | Any OpenAI-compatible `/chat/completions` endpoint with tool calling |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | â€” | Any OpenAI-compatible `/chat/completions` endpoint with tool calling |
 | `LLM_FALLBACK_MODELS` | empty | Up to 3 models on the same endpoint, tried when the primary is overloaded or unreachable |
 | `LLM_TIMEOUT_SECONDS` | `30` | Per-attempt timeout |
 | `LLM_MAX_RETRIES` | `2` | Retries for timeouts, 429 and 5xx only |
@@ -89,9 +89,9 @@ Example with a local Ollama: `LLM_PROVIDER=openai-compatible LLM_BASE_URL=http:/
 
 Create a **Regular Web Application** in Auth0 and register every origin that serves the app (Allowed Callback URLs, Allowed Logout URLs and Allowed Web Origins).
 
-Flow: `POST /login` → Universal Login (Authorization Code + PKCE S256, `state` and `nonce`) → `GET /callback`. The code is exchanged on the server; the ID token's signature (JWKS), issuer, audience, expiry and nonce are verified with `jsonwebtoken`. A server-side session is then created; only an opaque random token reaches the browser (HttpOnly, SameSite=Lax, Secure in production), and only its HMAC-SHA256 is stored. `POST /logout` revokes the session and ends the Auth0 session through `/v2/logout`. Accounts map to profiles by the stable `(iss, sub)` pair, never by email. Avatars use the Google/GitHub picture, else Gravatar for a verified email, else initials.
+Flow: `POST /login` â†’ Universal Login (Authorization Code + PKCE S256, `state` and `nonce`) â†’ `GET /callback`. The code is exchanged on the server; the ID token's signature (JWKS), issuer, audience, expiry and nonce are verified with `jsonwebtoken`. A server-side session is then created; only an opaque random token reaches the browser (HttpOnly, SameSite=Lax, Secure in production), and only its HMAC-SHA256 is stored. `POST /logout` revokes the session and ends the Auth0 session through `/v2/logout`. Accounts map to profiles by the stable `(iss, sub)` pair, never by email. Avatars use the Google/GitHub picture, else Gravatar for a verified email, else initials.
 
-**Demo account:** list a verified email (or `auth0|…` ID) in `DEMO_ACCOUNTS`; on first sign-in it receives the synthetic Alex Rivera profile. *Settings → Reset demo profile* links a fresh copy and archives the old one.
+**Demo account:** list a verified email (or `auth0|â€¦` ID) in `DEMO_ACCOUNTS`; on first sign-in it receives the synthetic Alex Rivera profile. *Settings â†’ Reset demo profile* links a fresh copy and archives the old one.
 
 ### Themes
 
@@ -113,23 +113,23 @@ docker compose logs -f app                 # structured JSON logs
 
 ### Security notes
 
-- Every page and API route except `/login`, `/callback`, `/healthz`, `/share/{token}` and static files needs a valid server-side session. The API answers 401 and pages redirect to `/login?next=…`; `next` accepts only same-site paths.
+- Every page and API route except `/login`, `/callback`, `/healthz`, `/share/{token}` and static files needs a valid server-side session. The API answers 401 and pages redirect to `/login?next=â€¦`; `next` accepts only same-site paths.
 - The user ID only ever comes from the session; stores filter every query by it, so changing an ID in a URL returns 404.
-- CSRF: state-changing requests must come from an allowed origin (`Origin` / `Sec-Fetch-Site`), plus SameSite cookies. XSS: maud escapes everything and the CSP is `script-src 'self'; style-src 'self'; form-action 'self' https:`; LLM Markdown is rendered by an allow-list renderer that only emits https links.
+- CSRF: state-changing requests must come from an allowed origin (`Origin` / `Sec-Fetch-Site`), plus SameSite cookies. XSS: maud escapes everything and the CSP is `script-src 'self'; style-src 'self'; form-action 'self' https:`; LLM Markdown is rendered by an allow-list renderer that only emits https links; code is highlighted on the server (syntect) from escaped text, so no client highlighter runs.
 - Tokens, codes, cookies, API keys and prompts are never logged, traced or returned. Auth errors show fixed messages.
 
 ## Architecture
 
 ```
 src/
-  main.rs            config → pool → migrations → reference data → axum server (+ `healthcheck` subcommand)
+  main.rs            config â†’ pool â†’ migrations â†’ reference data â†’ axum server (+ `healthcheck` subcommand)
   bin/agenteval.rs   scripted adversarial scorecard
   config.rs          env parsing + validation (fails fast on insecure production config)
   db.rs, testdb.rs   sqlx pool, embedded migrations, scratch databases for tests
-  skills.rs          validated Graph (parents ≠ prerequisites), import, deterministic topological order
+  skills.rs          validated Graph (parents â‰  prerequisites), import, deterministic topological order
   gaps.rs            pure deterministic gap analysis
   roadmap/           content (rubrics), plan (Plan/Replan, state machine; pure), service (versioned persistence)
-  profile.rs, goals.rs   Skill DNA store and goal templates → user-owned goals (owner-scoped)
+  profile.rs, goals.rs   Skill DNA store and goal templates â†’ user-owned goals (owner-scoped)
   assignments.rs     rubric evaluation: validated LLM JSON or keyword heuristic, lineage across versions
   llm/               Provider trait, OpenAI-compatible + Anthropic adapters, Chain, model listing, simulate, scripted, trace
   aisettings.rs      admin-managed providers and model chain, AES-256-GCM API keys
@@ -137,19 +137,20 @@ src/
   agenteval.rs       the 19 scenarios
   library.rs         curated references per skill (+ legacy cached study guides)
   tutorials/         source-page research, outline/lesson validation, copy check, background job, progress
-  skillimport.rs, export.rs   CV/go.mod/package.json matching · Markdown/iCalendar export and share links
+  skillimport.rs, export.rs   CV/go.mod/package.json matching Â· Markdown/iCalendar export and share links
   auth/              OIDC (Auth0) code + PKCE + JWKS, identities, server-side sessions, avatars
   app.rs             wiring (+ the demo profile)
   web/               axum router, middleware, sessions, handlers, maud views
-migrations/          001–012, unchanged from the original schema
-seeds/               taxonomy.json (extensions + prerequisite edges) · goals.json · resources.json
+  web/views/highlight.rs   server-side syntax highlighting (syntect + two-face), CSS-variable themes
+migrations/          001â€“012, unchanged from the original schema
+seeds/               taxonomy.json (extensions + prerequisite edges) Â· goals.json Â· resources.json
 static/              app.css, app.js, htmx.min.js, logo.svg (embedded at compile time)
 ```
 
 ```mermaid
 flowchart LR
   UI[maud + HTMX UI] --> H[axum handlers]
-  H --> D[Domain services<br/>profile · goals · gaps · roadmap · assignments]
+  H --> D[Domain services<br/>profile Â· goals Â· gaps Â· roadmap Â· assignments]
   H --> M[Mentor agent]
   M -->|typed tools| D
   M --> P{llm::Provider}
@@ -187,7 +188,7 @@ Domain modules never import `web`. The LLM never sees SQL, and it never gets to 
 | Timeout / 429 / 5xx | Bounded exponential backoff with jitter (honours `Retry-After`), then the next model or provider, then fallback |
 | 401/403, 400 | No retry; classified message; an auth failure moves to the next provider in the chain |
 | Provider rejects `response_format` | One retry without JSON mode |
-| Invalid / empty model output, bad evaluation JSON | Rejected by validation → heuristic evaluation or fallback reply |
+| Invalid / empty model output, bad evaluation JSON | Rejected by validation â†’ heuristic evaluation or fallback reply |
 | Failure after tools already ran | Tools are **not** re-run; their results are reported in the fallback reply |
 | Malformed tool arguments / unknown tool | Error returned to the model as a tool result; shown in the trace |
 | Database down | `/healthz` returns 503 `degraded`; handlers return a safe 500 message, details only in logs |
@@ -203,7 +204,7 @@ cargo fmt --check
 cargo run --bin agenteval          # scorecard; `-- --md docs/AGENT_EVAL.md` writes Markdown
 ```
 
-Each DB test creates and drops its own database (`testdb::provision`). Current suite: 70 unit tests, 21 integration tests (stores, HTTP, LLM adapters, tutorials) and the 19-scenario eval suite. Coverage includes:
+Each DB test creates and drops its own database (`testdb::provision`). Current suite: 73 unit tests, 21 integration tests (stores, HTTP, LLM adapters, tutorials) and the 19-scenario eval suite. Coverage includes:
 
 - graph validation (duplicates, unknown parents, cycles), topological order, gap classification and coverage, replanning carry-over, the transition table
 - the OpenAI and Anthropic adapters against in-process axum servers (retry, classification, fallback models, timeout, no key leakage), the cross-provider chain
@@ -228,4 +229,4 @@ Each DB test creates and drops its own database (`testdb::provision`). Current s
 - Decision log: [.worklog/README.md](.worklog/README.md)
 - Agent configuration: [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [.claude/](.claude/)
 - Agent session logs (scrubbed): [.agent-logs](.agent-logs/)
-- Agent evaluation scorecard: [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) · demo script: [docs/DEMO.md](docs/DEMO.md)
+- Agent evaluation scorecard: [docs/AGENT_EVAL.md](docs/AGENT_EVAL.md) Â· demo script: [docs/DEMO.md](docs/DEMO.md)

@@ -11,5 +11,5 @@ async fn every_agenteval_scenario_passes() {
     let results = agenteval::run_all().await.expect("run suite");
     let (text, failed) = agenteval::scorecard(&results);
     assert_eq!(failed, 0, "\n{text}");
-    assert_eq!(results.len(), 18);
+    assert_eq!(results.len(), agenteval::all().len());
 }

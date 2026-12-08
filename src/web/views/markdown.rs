@@ -39,13 +39,19 @@ pub fn render(src: &str) -> String {
         if t.starts_with("```") {
             flush(&mut b, &mut para);
             close(&mut b, &mut list);
+            let lang = t.trim_start_matches('`').trim();
             let mut code = Vec::new();
             i += 1;
             while i < lines.len() && !lines[i].trim().starts_with("```") {
                 code.push(lines[i]);
                 i += 1;
             }
-            b.push_str(&format!("<pre><code>{}</code></pre>", esc(&code.join("\n"))));
+            let body = code.join("\n");
+            if super::highlight::canonical(lang).is_some() {
+                b.push_str(&format!("<pre><code class=\"hl\">{}</code></pre>", super::highlight::code(&body, lang)));
+            } else {
+                b.push_str(&format!("<pre><code>{}</code></pre>", esc(&body)));
+            }
         } else if t.is_empty() {
             flush(&mut b, &mut para);
             close(&mut b, &mut list);

@@ -217,7 +217,7 @@ pub fn evaluation(ev: &Evaluation, st: &Step) -> Markup {
             }
             @if !ev.notice.is_empty() { p.small.alert.warn { (ev.notice) } }
             @if !ev.content.is_empty() {
-                details.submission { summary { "Your submitted solution · " (when(ev.created_at)) } pre { code { (ev.content) } } }
+                details.submission { summary { "Your submitted solution · " (when(ev.created_at)) } pre { code.hl { (maud::PreEscaped(super::highlight::submission(&ev.content, super::highlight::lang_for_skill(&st.skill_name)))) } } }
             }
             div.grid.g3.small {
                 (eval_list("Strengths", "ok", &ev.strengths))
